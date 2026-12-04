@@ -1,7 +1,8 @@
 """Two independent model contexts with discovery-only tools and a replayable API log."""
 
 import json
-from openai import OpenAI
+from openai import OpenAI, APIError
+from transport import ProviderOutage, retryable
 from gym_adapter import MODEL, load, save, trace_text
 
 TEXT = {"type": "string"}
@@ -140,7 +141,14 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
             tool_choice="auto",
         )
         log(folder / "api.jsonl", {"request": body})
-        reply = client.chat.completions.create(**body)
+        try:
+            reply = client.chat.completions.create(**body)
+        except APIError as exc:
+            status = getattr(exc, "status_code", None)
+            log(folder / "api.jsonl", dict(error=type(exc).__name__, status=status))
+            if retryable(status, type(exc).__name__, str(exc)):
+                raise ProviderOutage(f"Provider outage in {folder}") from exc
+            raise
         log(folder / "api.jsonl", {"response": reply.model_dump(exclude_none=True)})
         msg = reply.choices[0].message
         messages.append(

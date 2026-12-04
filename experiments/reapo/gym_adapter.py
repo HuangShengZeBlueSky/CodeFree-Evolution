@@ -15,6 +15,7 @@ from pathlib import Path
 import yaml
 
 from study import BENCH, MODEL
+from transport import ProviderOutage, retryable
 
 
 def load(path):
@@ -177,14 +178,22 @@ class Gym:
                 lock = stack.enter_context(Path(shared).open("a"))
                 fcntl.flock(lock, fcntl.LOCK_EX)
             with log.open("a") as f:
-                subprocess.run(
+                start = f.tell()
+                process = subprocess.run(
                     args,
                     cwd=self.tree,
                     env=self.env,
                     stdout=f,
                     stderr=subprocess.STDOUT,
-                    check=True,
+                    check=False,
                 )
+            if process.returncode:
+                with log.open("rb") as f:
+                    f.seek(max(start, log.stat().st_size - 16000))
+                    last = f.read().decode(errors="replace")
+                if retryable(None, details=last):
+                    raise ProviderOutage(f"Provider outage during {label}. See {log}")
+                raise subprocess.CalledProcessError(process.returncode, args)
         return self.audit(folder, version, names, repeats)
 
     def audit(self, folder, version, names, repeats):
@@ -199,12 +208,17 @@ class Gym:
             key = r["datapoint_name"], int(p.parents[1].name[4:])
             if key in found or r["score"] not in (0, 1):
                 raise ValueError(f"Invalid or duplicate score in {p}")
-            if is_endpoint_error(r.get("agent_output")) or str(
-                r.get("details", "")
-            ).startswith(EVALUATOR_EXCEPTION_PREFIX):
-                raise RuntimeError(
-                    f"Infrastructure error in {p}; resume to fill failed positions"
-                )
+            output = r.get("agent_output")
+            if is_endpoint_error(output):
+                if retryable(
+                    None, output.get("title", ""), str(output.get("details", ""))
+                ):
+                    raise ProviderOutage(
+                        f"Provider outage in {p}; resume to fill this position"
+                    )
+                raise RuntimeError(f"Endpoint configuration error in {p}")
+            if str(r.get("details", "")).startswith(EVALUATOR_EXCEPTION_PREFIX):
+                raise RuntimeError(f"Evaluator exception in {p}")
             found[key] = (int(r["score"]), p)
         expected = {(n, i) for n in names for i in range(1, repeats + 1)}
         if set(found) != expected:

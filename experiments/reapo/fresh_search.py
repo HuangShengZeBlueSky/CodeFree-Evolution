@@ -8,6 +8,7 @@ import sys
 
 from gym_adapter import Gym, save
 from study import MODEL
+from transport import ProviderOutage, retryable
 
 
 def search(source, output, bench):
@@ -34,12 +35,22 @@ def search(source, output, bench):
             ROUNDS="5",
             CONTINUE="1" if any(gym.tree.glob(pattern)) else "0",
         )
-        subprocess.run(
-            ["bash", scripts / "run_react_benchmarks.sh", bench],
-            env=env,
-            cwd=gym.tree,
-            check=True,
-        )
+        cmd = ["bash", scripts / "run_react_benchmarks.sh", bench]
+        result = subprocess.run(cmd, env=env, cwd=gym.tree)
+        if result.returncode:
+            logs = list(
+                (gym.tree / "experiments/run_logs").glob(
+                    "react_" + bench + "_opt_*.log"
+                )
+            )
+            if logs:
+                f = max(logs, key=lambda p: p.stat().st_mtime)
+                with f.open("rb") as log:
+                    log.seek(max(0, f.stat().st_size - 16000))
+                    tail = log.read().decode(errors="replace")
+                if retryable(None, details=tail):
+                    raise ProviderOutage(f"Provider outage; see {f}")
+            result.check_returncode()
         selected = list(gym.tree.glob(pattern + "/best_round.json"))
         if len(selected) != 1:
             raise ValueError("Search exited without a unique selected round")
@@ -55,4 +66,8 @@ def search(source, output, bench):
 
 
 if __name__ == "__main__":
-    search(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+    try:
+        search(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+    except ProviderOutage as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(75)

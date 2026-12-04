@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from study import BENCH, HERE, MODEL, PAPER, RELEASE, RELEASES, methods
 
@@ -215,12 +216,29 @@ def leaderboard_html(rows):
     return "".join(parts) + "</html>"
 
 
+def run_with_resume(command, env):
+    delay = 15
+    while True:
+        result = subprocess.run(command, env=env)
+        if result.returncode == 0:
+            return
+        if result.returncode != 75:
+            result.check_returncode()
+        print(
+            f"Provider unavailable; resuming saved positions in {delay}s.",
+            file=sys.stderr,
+            flush=True,
+        )
+        time.sleep(delay)
+        delay = min(180, delay * 2)
+
+
 def fresh_search(root, gym, py, b, env):
     """Keep the author's native optimizer in its own checkout, including its checkpoints."""
     location = root / "search" / b
     location.mkdir(parents=True, exist_ok=True)
     helper = HERE / "fresh_search.py"
-    subprocess.run([py, helper, gym, location, b], env=env, check=True)
+    run_with_resume([py, helper, gym, location, b], env)
     selected = list(
         (location / "gym").glob(f"tmp_react_optimizer_{b}_train_*/best_round.json")
     )
@@ -316,7 +334,7 @@ def suite(args):
                         command = ["replay"]
                     else:
                         command = ["reproduce", "--versions", method]
-                subprocess.run(
+                run_with_resume(
                     [
                         py,
                         HERE / "run.py",
@@ -331,8 +349,10 @@ def suite(args):
                         str(args.workers),
                     ],
                     env=env,
-                    check=True,
                 )
+                finished = audit_path(root, b, method)
+                if not finished or not finished.is_file():
+                    raise ValueError(f"Command exited without an audited test: {cell}")
             except (OSError, ValueError, subprocess.CalledProcessError) as exc:
                 errors.append(f"{b}/{method}: {exc}")
             finally:

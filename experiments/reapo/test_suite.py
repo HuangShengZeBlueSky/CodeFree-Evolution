@@ -8,7 +8,9 @@ import tempfile
 import unittest
 
 from study import HERE, methods
-from suite import export
+from suite import export, run_with_resume
+from unittest.mock import patch
+from transport import retryable
 
 
 class SuiteTests(unittest.TestCase):
@@ -33,6 +35,25 @@ class SuiteTests(unittest.TestCase):
             x["benchmarks"]["aime_2025_agent"], [methods("aime_2025_agent")[3]]
         )
         self.assertEqual(sum(map(len, self.plan("all")["benchmarks"].values())), 26)
+
+    def test_retry_only_provider_outages(self):
+        cmd = ["unit-test"]
+        done = lambda code: subprocess.CompletedProcess(cmd, code)
+        with (
+            patch("suite.subprocess.run", side_effect=[done(75), done(0)]) as sub,
+            patch("suite.time.sleep") as wait,
+        ):
+            run_with_resume(cmd, {})
+            self.assertEqual(sub.call_count, 2)
+            wait.assert_called_once()
+        with (
+            patch("suite.subprocess.run", return_value=done(2)),
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            run_with_resume(cmd, {})
+        self.assertTrue(retryable(429))
+        self.assertFalse(retryable(429, details="insufficient_quota"))
+        self.assertFalse(retryable(401))
 
     def test_export_checks_coverage_and_keeps_pending_blank(self):
         with tempfile.TemporaryDirectory() as tmp:

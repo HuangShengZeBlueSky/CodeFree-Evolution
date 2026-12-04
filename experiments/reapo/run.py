@@ -6,6 +6,8 @@ import json
 import yaml
 import random
 import subprocess
+import sys
+from transport import ProviderOutage
 from pathlib import Path
 
 from gym_adapter import Gym, bind, evidence, load, save
@@ -352,4 +354,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ProviderOutage as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(75)
