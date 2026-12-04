@@ -12,6 +12,10 @@
 
 The monitor sends the same parent and scope back for another attempt, or selects the parent for the next round. The [handoff contract](skills/train-surface-search/references/handoff-contract.md) defines what each role must deliver. The dashboard consumes those decisions after evaluation.
 
+## Reproduce the paper benchmarks
+
+[Run the ReAPO baselines, replay a frozen candidate, or train CodeFree v2](experiments/reapo/README.md) on HotpotQA, HoVer and AIME-2025. The rolling experiment changes predictor instructions and uses five training epochs with validation selection.
+
 ## Try the dashboard
 
 [Open the live dashboard · 在线交互看板](https://huangshengzebluesky.github.io/CodeFree-Evolution/dashboard/) or download [the standalone dashboard](dashboard/index.html) and open it in a browser. Select a candidate to inspect its parent and configuration diff. Select a case to compare its inputs, outputs and matched rules across versions. The [empty template](dashboard/template.html) and [data contract](dashboard/data-contract.md) support other benchmarks.

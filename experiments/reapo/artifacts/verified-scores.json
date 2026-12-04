@@ -1,0 +1,100 @@
+[
+  {
+    "benchmark": "aime_2025_agent",
+    "version": "baseline-test",
+    "per_run_correct": [
+      13.0,
+      15.0,
+      14.0,
+      14.0,
+      15.0
+    ],
+    "questions": 30,
+    "correct": 71.0,
+    "evaluations": 150
+  },
+  {
+    "benchmark": "aime_2025_agent",
+    "version": "miprov2-nd-test",
+    "per_run_correct": [
+      17.0,
+      14.0,
+      13.0,
+      13.0,
+      13.0
+    ],
+    "questions": 30,
+    "correct": 70.0,
+    "evaluations": 150
+  },
+  {
+    "benchmark": "aime_2025_agent",
+    "version": "miprov2-test",
+    "per_run_correct": [
+      12.0,
+      13.0,
+      15.0,
+      16.0,
+      15.0
+    ],
+    "questions": 30,
+    "correct": 71.0,
+    "evaluations": 150
+  },
+  {
+    "benchmark": "aime_2025_agent",
+    "version": "gepa__gpt-4.1-mini-test",
+    "per_run_correct": [
+      15.0,
+      16.0,
+      15.0,
+      15.0,
+      15.0
+    ],
+    "questions": 30,
+    "correct": 76.0,
+    "evaluations": 150
+  },
+  {
+    "benchmark": "aime_2025_agent",
+    "version": "reapo__gpt-4.1-mini-test",
+    "per_run_correct": [
+      14.0,
+      14.0,
+      14.0,
+      18.0,
+      16.0
+    ],
+    "questions": 30,
+    "correct": 76.0,
+    "evaluations": 150
+  },
+  {
+    "benchmark": "hotpotqa",
+    "version": "reapo__gpt-4.1-mini-test",
+    "per_run_correct": [
+      207.0,
+      206.0,
+      204.0,
+      208.0,
+      206.0
+    ],
+    "questions": 300,
+    "correct": 1031.0,
+    "evaluations": 1500
+  },
+  {
+    "benchmark": "hover",
+    "version": "reapo__gpt-4.1-mini-test",
+    "per_run_correct": [
+      162.0,
+      161.0,
+      162.0,
+      169.0,
+      166.0
+    ],
+    "questions": 300,
+    "correct": 820.0,
+    "evaluations": 1500
+  }
+]

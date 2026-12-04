@@ -1,0 +1,77 @@
+# Reproduce ReAPO and train a CodeFree loop
+
+This experiment uses the published ReAPO gym v1.0.0 DSPy programs, retrieval index, data splits and evaluators. Solver and improvement calls use `gpt-4.1-mini-2025-04-14`. The deployable artifact is a set of instructions for the existing predictors (four on HotpotQA and HoVer, one on AIME). Three role definitions and the training controller live alongside this README.
+
+## Setup
+
+From the CodeFree-Evolution repository root, use a separate directory for the official checkout and experiment outputs. Python 3.12, Git and uv are required.
+
+```bash
+CF="$PWD/experiments/reapo"
+GYM="$HOME/agents-gym-core"
+RUNS="$HOME/codefree-runs"
+GIT_LFS_SKIP_SMUDGE=1 git clone --branch v1.0.0 --recurse-submodules https://github.com/UiPath/agents-gym-core "$GYM"
+(cd "$GYM" && uv sync --locked --extra dspy --python 3.12)
+PY="$GYM/.venv/bin/python"
+export AGENTS_GYM_LLM_BACKEND=langchain
+# Set OPENAI_API_KEY in the environment. OPENAI_BASE_URL selects an OpenAI-compatible backend.
+for b in aime_2025_agent hotpotqa hover; do
+  (cd "$GYM" && .venv/bin/gym init "$b")
+done
+```
+
+Initialization downloads the datasets and builds the shared Wikipedia index. Model evaluations incur API charges. The [upstream reproduction guide](https://github.com/UiPath/agents-gym-core/blob/v1.0.0/docs/REPRODUCING.md) documents alternative backends and the other paper tables.
+
+## Evaluate released artifacts
+
+```bash
+"$PY" "$CF/run.py" reproduce --gym "$GYM" --bench hotpotqa --output "$RUNS/paper-hotpotqa" \
+  --versions baseline-test reapo__gpt-4.1-mini-test gepa__gpt-4.1-mini-test
+"$PY" "$CF/run.py" replay --gym "$GYM" --bench hotpotqa --output "$RUNS/codefree-v1-hotpotqa"
+```
+
+Repeat with `hover` and `aime_2025_agent`. Reproduce also supports `miprov2-nd-test`, `miprov2-test` and `gepa-merge__gpt-4.1-mini-test`. AIME maps GEPA-Merge to GEPA, giving 17 distinct official cells across these tasks. Replay defaults to our archived v1 candidate in [artifacts/v1](artifacts/v1). Use `--candidate /path/to/frozen.json` to test another CodeFree artifact. Each run creates a private gym source tree, shares the upstream submodule and index, and writes official execution records under its output directory. Keep each configuration in a separate output directory.
+
+[Verified score records](artifacts/verified-scores.json) show observed five-repeat counts from our initial official-gym runs. ReAPO scored 1,031/1,500 on HotpotQA, 820/1,500 on HoVer and 76/150 on AIME. AIME uses 30 distinct test problems, repeated five times. Variance across providers and samples changes rerun scores. The published [paper Table 1](https://arxiv.org/html/2611.36061v1#S5.T1) supplies the comparison values and intervals.
+
+## Reproduce the optimizer itself
+
+Use the upstream search command on a dedicated initialized checkout. It edits the agent workspace during search. Both models are specified explicitly because the upstream optimizer defaults to GPT-5.
+
+```bash
+(cd "$GYM" && OPTIMIZER_MODEL=gpt-4.1-mini-2025-04-14 LOOP_MODEL=gpt-4.1-mini-2025-04-14 \
+  SKILL=full ABLATION=full ROUNDS=5 bash scripts/run_react_benchmarks.sh hotpotqa)
+# Set SEARCH to the completed upstream tmp_react_optimizer_* workspace for this benchmark.
+"$PY" "$CF/run.py" replay --gym "$GYM" --bench hotpotqa --from-reapo-run "$SEARCH" \
+  --output "$RUNS/reapo-fresh-hotpotqa"
+```
+
+Replay reads the selected round in `best_round.json` and its actual `evaluated_prompts`. Inspect `round_*/round_stats.json` to distinguish an early stop from a completed five-round search.
+
+## Train CodeFree v2
+
+```bash
+for b in hotpotqa hover aime_2025_agent; do
+  "$PY" "$CF/run.py" train --gym "$GYM" --bench "$b" --output "$RUNS/v2-$b" --workers 4
+done
+python3 "$CF/status.py" "$RUNS/v2-hotpotqa"
+```
+
+The default is five seeded passes over training, one visit to each training question per epoch. `plan` takes the same gym, benchmark and output arguments and prints coverage without model calls. `--train-only` stops after freezing. Repeat the same training command without that flag to run the frozen test. Resuming uses completed case records and role handoffs. If a provider outage interrupts a command, correct the backend or wait and repeat the command with the same output. For concurrent retrieval experiments on a memory-limited machine, set `CODEFREE_RETRIEVAL_LOCK` to a shared writable lock-file path.
+
+| Task | Train / validation / test questions | Batch | Discovery / withheld | Batches over five epochs |
+|---|---:|---:|---:|---:|
+| HotpotQA | 150 / 300 / 300 | 30 | 20 / 10 | 25 |
+| HoVer | 150 / 300 / 300 | 30 | 20 / 10 | 25 |
+| AIME | 45 / 45 / 30 | 15 | 10 / 5 | 15 |
+
+1. Run the current parent on the batch. The [attributor](skills/attribute/SKILL.md) receives the discovery index and can inspect original questions, gold, outputs, scores and paged solver spans. An edit requires two distinct cited failures and a passing control when available.
+2. A separate [reviser](skills/revise/SKILL.md) receives the report, parent instructions, recent decisions and independent access to the original discovery cases. It must reread the cited cases. It can replace one or two scoped instructions or abstain. Untouched instructions are inherited verbatim.
+3. The [monitor](skills/monitor/SKILL.md) is enforced by deterministic code. A child advances within an epoch when it repairs a cited failure, preserves the cited controls, gains at least one correct answer on the withheld part of the batch and does not lose whole-batch total. A failed check keeps the parent. Withheld examples are hidden from the current proposal; questions recur across epochs.
+4. Evaluate R0 and surviving epoch endpoints on the fixed validation split. The next epoch starts from the best validated version so far, with ties retaining the earlier version. Five epochs imply up to six distinct validation candidates. Freeze this selection, then score it on the official test split with five repeats. Each test position and the official aggregate must agree before the final summary is written.
+
+The preregistered ceiling across the three tasks is 3,450 training positions for parent plus child, 3,870 validation positions and 3,150 frozen test positions. Skipped proposals and previously evaluated validation versions reduce usage. Optimizer calls are additional. This budget differs from ReAPO's five full training proposals. Report actual rollout and token costs alongside accuracy for efficiency comparisons.
+
+## Read a run
+
+Start with `plan.json` for the fixed schedule, `batches/*/decision.json` for paired checks and `epoch-*.json` for validation selection. Each model role saves actual requests and responses in `api.jsonl`, its case reads in `tools.jsonl`, and the accepted handoff in `result.json`. Solver calls and evaluator results are in `evals/`. The frozen artifact is `frozen.json`; `test.json` holds the five test numerators. These directories can contain dataset text and model output. Keep local run directories outside the source repository.
