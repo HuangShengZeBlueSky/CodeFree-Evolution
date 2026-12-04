@@ -130,8 +130,17 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
         dict(role="user", content=json.dumps(packet, ensure_ascii=False)),
     ]
     client = OpenAI(timeout=180, max_retries=3)
+    checkpoint = folder / "conversation.json"
     reads = set()
-    for _ in range(20):
+    completed = 0
+    if checkpoint.is_file():
+        state = load(checkpoint)
+        if state["messages"][:2] != messages or state["tools"] != tools:
+            raise ValueError(f"Role inputs changed while resuming {folder}")
+        messages = state["messages"]
+        reads = set(state["reads"])
+        completed = state["completed"]
+    for turn in range(completed, 20):
         body = dict(
             model=MODEL,
             temperature=0,
@@ -298,4 +307,13 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
                     content=json.dumps(result, ensure_ascii=False),
                 )
             )
+        # Persist only after all tool replies are assembled. Retrying a failed
+        # provider call then sends the exact same context, including prior reads.
+        save(
+            checkpoint,
+            dict(
+                messages=messages, reads=sorted(reads), completed=turn + 1, tools=tools
+            ),
+        )
+    checkpoint.replace(folder / "exhausted-conversation.json")
     raise RuntimeError(f"Role exhausted its tool turns: {folder}")
