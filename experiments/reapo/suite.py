@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 
+from audit_loop import verify_loop
 from study import BENCH, HERE, MODEL, PAPER, RELEASE, RELEASES, methods
 
 UPSTREAM = "https://github.com/UiPath/agents-gym-core.git"
@@ -161,6 +162,13 @@ def export(root):
                             or t["repeats"] != 5
                         ):
                             raise ValueError(f"Test summary mismatch: {cell}")
+                        verified_history = out / b / "training-audit.json"
+                        if (
+                            not verified_history.is_file()
+                            or verified_history.stat().st_mtime
+                            < (cell / "test.json").stat().st_mtime
+                        ):
+                            atomic_text(verified_history, encoded(verify_loop(cell)))
                         atomic_text(
                             out / b / "frozen.json", encoded(read(cell / "frozen.json"))
                         )
