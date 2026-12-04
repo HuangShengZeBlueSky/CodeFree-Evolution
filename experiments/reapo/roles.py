@@ -44,6 +44,28 @@ def log(path, record):
         print(json.dumps(record, ensure_ascii=False), file=f)
 
 
+def original_excerpts(cards, diagnosis):
+    """Ground the handoff in labeled originals, with full spans available by tool."""
+    excerpts = {}
+    for name in dict.fromkeys(diagnosis["failures"] + diagnosis["controls"]):
+        card = cards[name]
+        gold, actual = card["expected"], card["actual"]
+        if isinstance(gold, dict):
+            gold = gold.get("answer", gold.get("gold_titles", gold))
+        if isinstance(actual, dict):
+            if "retrieved_docs" in actual:
+                actual = [doc.split(" | ", 1)[0] for doc in actual["retrieved_docs"]]
+            else:
+                actual = actual.get("answer", actual)
+        excerpts[name] = dict(
+            inputs=card["inputs"],
+            reference=gold,
+            prediction=actual,
+            score=card["score"],
+        )
+    return excerpts
+
+
 def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / "result.json"
@@ -100,6 +122,8 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
     packet = dict(parent=parent, discovery=index, history=history)
     if diagnosis is not None:
         packet["diagnosis"] = diagnosis
+        packet["original_case_evidence"] = original_excerpts(cards, diagnosis)
+        save(folder / "original_case_evidence.json", packet["original_case_evidence"])
     messages = [
         dict(role="system", content=skill),
         dict(role="user", content=json.dumps(packet, ensure_ascii=False)),
@@ -129,7 +153,7 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
         if not msg.tool_calls:
             messages[-1].pop("tool_calls")
             messages.append(dict(role="user", content="Use read_case or submit."))
-        seen_before_reply = set(reads)
+        seen_before_reply = reads | set(packet.get("original_case_evidence", {}))
         for call in msg.tool_calls or []:
             try:
                 v = json.loads(call.function.arguments)

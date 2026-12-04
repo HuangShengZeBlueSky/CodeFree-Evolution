@@ -7,10 +7,35 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from gym_adapter import load
+from roles import original_excerpts
 from run import decide, rolling, schedule
 
 
 class LoopTests(unittest.TestCase):
+    def test_reviser_gets_original_targets_and_controls(self):
+        cards = {
+            "failed": dict(
+                inputs={"question": "who?"},
+                expected={"answer": "A", "reasoning": "private solution"},
+                actual={"answer": "B", "reasoning": "long"},
+                score=0,
+            ),
+            "passed": dict(
+                inputs={"claim": "x"},
+                expected={"gold_titles": ["T"]},
+                actual={"retrieved_docs": ["T | passage"]},
+                score=1,
+            ),
+            "unused": dict(),
+        }
+        pack = original_excerpts(cards, dict(failures=["failed"], controls=["passed"]))
+        self.assertEqual(set(pack), {"failed", "passed"})
+        self.assertEqual(
+            (pack["failed"]["reference"], pack["failed"]["prediction"]), ("A", "B")
+        )
+        self.assertEqual(pack["passed"]["prediction"], ["T"])
+        self.assertNotIn("private solution", str(pack))
+
     def test_schedule(self):
         for n, size in ((150, 30), (45, 15)):
             names = [str(i) for i in range(n)]

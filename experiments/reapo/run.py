@@ -64,7 +64,7 @@ def rolling(gym, args, skills):
             model=MODEL,
             skills=skills,
             official_release="v1.0.0",
-            loop_version=2,
+            loop_version="2.1",
             benchmark=gym.bench,
         ),
     )

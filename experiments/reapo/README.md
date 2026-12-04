@@ -57,7 +57,7 @@ done
 python3 "$CF/status.py" "$RUNS/v2-hotpotqa"
 ```
 
-The default is five seeded passes over training, one visit to each training question per epoch. `plan` takes the same gym, benchmark and output arguments and prints coverage without model calls. `--train-only` stops after freezing. Repeat the same training command without that flag to run the frozen test. Resuming uses completed case records and role handoffs. If a provider outage interrupts a command, correct the backend or wait and repeat the command with the same output. For concurrent retrieval experiments on a memory-limited machine, set `CODEFREE_RETRIEVAL_LOCK` to a shared writable lock-file path.
+The v2.1 protocol is fixed before training. The default is five seeded passes over training, one visit to each training question per epoch. `plan` takes the same gym, benchmark and output arguments and prints coverage without model calls. `--train-only` stops after freezing. Repeat the same training command without that flag to run the frozen test. Resuming uses completed case records and role handoffs. If a provider outage interrupts a command, correct the backend or wait and repeat the command with the same output. For concurrent retrieval experiments on a memory-limited machine, set `CODEFREE_RETRIEVAL_LOCK` to a shared writable lock-file path.
 
 | Task | Train / validation / test questions | Batch | Discovery / withheld | Batches over five epochs |
 |---|---:|---:|---:|---:|
@@ -66,7 +66,7 @@ The default is five seeded passes over training, one visit to each training ques
 | AIME | 45 / 45 / 30 | 15 | 10 / 5 | 15 |
 
 1. Run the current parent on the batch. The [attributor](skills/attribute/SKILL.md) receives the discovery index and can inspect original questions, gold, outputs, scores and paged solver spans. An edit requires two distinct cited failures and a passing control when available.
-2. A separate [reviser](skills/revise/SKILL.md) receives the report, parent instructions, recent decisions and independent access to the original discovery cases. It must reread the cited cases. It can replace one or two scoped instructions or abstain. Untouched instructions are inherited verbatim.
+2. A separate [reviser](skills/revise/SKILL.md) receives the report, parent instructions, recent decisions and independent access to the original discovery cases. The host attaches original inputs, gold answers or evidence titles, actual answers or retrieved titles, and scores for every cited case in the first revision request. Full reasoning and intermediate outputs remain available with the case tool. It can replace one or two scoped instructions or abstain. Untouched instructions are inherited verbatim.
 3. The [monitor](skills/monitor/SKILL.md) is enforced by deterministic code. A child advances within an epoch when it repairs a cited failure, preserves the cited controls, gains at least one correct answer on the withheld part of the batch and does not lose whole-batch total. A failed check keeps the parent. Withheld examples are hidden from the current proposal; questions recur across epochs.
 4. Evaluate R0 and surviving epoch endpoints on the fixed validation split. The next epoch starts from the best validated version so far, with ties retaining the earlier version. Five epochs imply up to six distinct validation candidates. Freeze this selection, then score it on the official test split with five repeats. Each test position and the official aggregate must agree before the final summary is written.
 
