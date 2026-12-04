@@ -46,7 +46,7 @@ Use the upstream search command on a dedicated initialized checkout. It edits th
   --output "$RUNS/reapo-fresh-hotpotqa"
 ```
 
-Replay reads the selected round in `best_round.json` and its actual `evaluated_prompts`. Inspect `round_*/round_stats.json` to distinguish an early stop from a completed five-round search.
+Replay reads the selected round in `best_round.json` and its actual `evaluated_prompts`. Our independent AIME search selected round 1 at 29/45 training problems and scored 73/150 on the frozen test. Replay the [archived search product](artifacts/reapo-fresh-aime.json) with `--bench aime_2025_agent --candidate "$CF/artifacts/reapo-fresh-aime.json"`. Inspect `round_*/round_stats.json` to distinguish an early stop from a completed five-round search.
 
 ## Train CodeFree v2
 

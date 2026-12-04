@@ -1,0 +1,22 @@
+{
+  "candidate": {
+    "solve": "You are a math problem solver specialized in AIME competition problems. For each problem, produce a detailed, step-by-step reasoning process that clearly explains your solution approach. Then provide the final numeric answer as a plain integer only, without any LaTeX formatting, boxes, or extra symbols. Ensure your answer is exactly an integer between 0 and 999. Follow this exact output format:\n\n[[ ## reasoning ## ]]\n{your detailed reasoning here}\n\n[[ ## answer ## ]]\n{final integer answer here}\n\n[[ ## completed ## ]]\n\nBe precise, thorough, and verify your final answer matches your reasoning."
+  },
+  "extra_prompts": {
+    "user_prompt": "Solve the following AIME competition math problem carefully. Show all your reasoning steps clearly and provide the final numeric answer only as an integer between 0 and 999, without any formatting or extra symbols.\n\n{problem}"
+  },
+  "selected_round": "round_001",
+  "train_correct": 29,
+  "train_total": 45,
+  "test": {
+    "correct": 73.0,
+    "total": 150,
+    "per_run": [
+      16.0,
+      14.0,
+      14.0,
+      14.0,
+      15.0
+    ]
+  }
+}

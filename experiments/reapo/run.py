@@ -337,6 +337,8 @@ def main():
                     args.candidate or HERE / "artifacts/v1" / (args.bench + ".json")
                 )
                 prompts = c.get("candidate", c)
+                if "candidate" in c:
+                    extra = c.get("extra_prompts", {})
             bind(out / "candidate.json", dict(candidate=prompts, extra_prompts=extra))
             gym.evaluate(
                 "replay",

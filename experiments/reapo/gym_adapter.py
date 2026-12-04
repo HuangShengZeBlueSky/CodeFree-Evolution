@@ -147,6 +147,11 @@ class Gym:
             self.out / "requests" / (label + ".json"),
             dict(version=version, names=names, repeats=repeats, model=MODEL),
         )
+        if (folder / "final_score_per_agent.json").is_file():
+            try:
+                return self.audit(folder, version, names, repeats)
+            except (RuntimeError, FileNotFoundError):
+                pass  # The official fill mode retries incomplete or unavailable positions.
         args = [
             sys.executable,
             "-m",
@@ -172,21 +177,23 @@ class Gym:
         ]
         log = self.out / "logs" / (label + ".log")
         log.parent.mkdir(exist_ok=True)
-        if not (folder / "audited.json").exists():
-            with contextlib.ExitStack() as stack:
-                shared = os.getenv("CODEFREE_RETRIEVAL_LOCK")
-                if self.bench != "aime_2025_agent" and shared:
-                    lock = stack.enter_context(Path(shared).open("a"))
-                    fcntl.flock(lock, fcntl.LOCK_EX)
-                with log.open("a") as f:
-                    subprocess.run(
-                        args,
-                        cwd=self.tree,
-                        env=self.env,
-                        stdout=f,
-                        stderr=subprocess.STDOUT,
-                        check=True,
-                    )
+        with contextlib.ExitStack() as stack:
+            shared = os.getenv("CODEFREE_RETRIEVAL_LOCK")
+            if self.bench != "aime_2025_agent" and shared:
+                lock = stack.enter_context(Path(shared).open("a"))
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            with log.open("a") as f:
+                subprocess.run(
+                    args,
+                    cwd=self.tree,
+                    env=self.env,
+                    stdout=f,
+                    stderr=subprocess.STDOUT,
+                    check=True,
+                )
+        return self.audit(folder, version, names, repeats)
+
+    def audit(self, folder, version, names, repeats):
         from agents_gym_core.runtime.run_utils import (
             EVALUATOR_EXCEPTION_PREFIX,
             is_endpoint_error,
@@ -208,7 +215,7 @@ class Gym:
         expected = {(n, i) for n in names for i in range(1, repeats + 1)}
         if set(found) != expected:
             raise RuntimeError(
-                f"Coverage mismatch in {label}: {len(found)}/{len(expected)}"
+                f"Coverage mismatch in {folder.name}: {len(found)}/{len(expected)}"
             )
         per = [sum(found[n, i][0] for n in names) for i in range(1, repeats + 1)]
         official = load(folder / "final_score_per_agent.json")

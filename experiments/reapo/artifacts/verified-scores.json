@@ -96,5 +96,19 @@
     "questions": 300,
     "correct": 820.0,
     "evaluations": 1500
+  },
+  {
+    "benchmark": "hotpotqa",
+    "version": "baseline-test",
+    "per_run_correct": [
+      117.0,
+      109.0,
+      106.0,
+      112.0,
+      111.0
+    ],
+    "questions": 300,
+    "correct": 555.0,
+    "evaluations": 1500
   }
 ]
