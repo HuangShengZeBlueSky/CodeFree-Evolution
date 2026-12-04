@@ -164,6 +164,13 @@ def export(root):
                         atomic_text(
                             out / b / "frozen.json", encoded(read(cell / "frozen.json"))
                         )
+                    if method in (FRESH, V1):
+                        cell = root / "cells" / b / method
+                        for name in ("candidate.json", "selection.json"):
+                            if (cell / name).is_file():
+                                atomic_text(
+                                    out / b / method / name, encoded(read(cell / name))
+                                )
                     row.update(
                         status="verified",
                         correct=sum(per),
@@ -189,6 +196,11 @@ def leaderboard_html(rows):
     parts = [
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CodeFree benchmark results</title><style>body{font:16px/1.55 system-ui,sans-serif;color:#19393b;max-width:1040px;margin:auto;padding:32px 18px}table{width:100%;border-collapse:collapse}td,th{padding:7px;text-align:left;border-bottom:1px solid #d5e4e2}section{margin:30px 0;overflow:auto}a{color:#126758}th{background:#eff6f3}</style><h1>CodeFree benchmark results</h1><p>Verified five-repeat tests on GPT-4.1 Mini. Reference values come from <a href="https://arxiv.org/html/2611.36061v1#S5.T1">ReAPO Table 1</a>.</p>'
     ]
+    scheduled = sum(r["status"] != "not-scheduled" for r in rows)
+    verified = sum(r["status"] == "verified" for r in rows)
+    parts.append(
+        f"<p><strong>{verified} / {scheduled} scheduled cells verified.</strong></p>"
+    )
     for b in BENCH:
         parts.append(
             f'<section><h2>{b}</h2><a href="{b}/leaderboard.csv">Download CSV</a><table><tr><th>Method</th><th>Test %</th><th>Correct / total</th><th>Paper %</th><th>Difference (pp)</th><th>Status</th></tr>'
