@@ -8,17 +8,9 @@ import random
 import subprocess
 from pathlib import Path
 
-from gym_adapter import BENCH, HERE, MODEL, Gym, bind, evidence, load, save
+from gym_adapter import Gym, bind, evidence, load, save
+from study import BENCH, HERE, MODEL, RELEASE, RELEASES
 from roles import role
-
-RELEASES = [
-    "baseline-test",
-    "miprov2-nd-test",
-    "miprov2-test",
-    "gepa__gpt-4.1-mini-test",
-    "gepa-merge__gpt-4.1-mini-test",
-    "reapo__gpt-4.1-mini-test",
-]
 
 
 def schedule(names, size, seed):
@@ -63,7 +55,7 @@ def rolling(gym, args, skills):
             seed=args.seed,
             model=MODEL,
             skills=skills,
-            official_release="v1.0.0",
+            official_release=RELEASE,
             loop_version="2.1",
             benchmark=gym.bench,
         ),
@@ -301,7 +293,7 @@ def main():
             ["git", "-C", str(source), "describe", "--tags", "--exact-match", "HEAD"],
             text=True,
         ).strip()
-        if tag != "v1.0.0":
+        if tag != RELEASE:
             p.error(f"Expected official release v1.0.0, got {tag}")
         bind(
             out / "experiment.json",

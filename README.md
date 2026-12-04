@@ -14,6 +14,15 @@ The monitor sends the same parent and scope back for another attempt, or selects
 
 ## Reproduce the paper benchmarks
 
+From the repository root, with Git, Python 3, uv and an OpenAI-compatible model credential:
+
+```bash
+./codefree compare   # 17 released comparator cells across three benchmarks
+./codefree evolve    # our monitor, attributor and reviser, five training epochs
+```
+
+Both commands prepare the pinned gym, resume saved work, and export one CSV per benchmark plus JSON and HTML to `~/codefree-results/results/`. Run `./codefree all` to include the original v1 artifacts and independent ReAPO searches as well.
+
 [Run the ReAPO baselines, replay a frozen candidate, or train CodeFree v2](experiments/reapo/README.md) on HotpotQA, HoVer and AIME-2025. The rolling experiment changes predictor instructions and uses five training epochs with validation selection.
 
 ## Try the dashboard

@@ -2,7 +2,24 @@
 
 This experiment uses the published ReAPO gym v1.0.0 DSPy programs, retrieval index, data splits and evaluators. Solver and improvement calls use `gpt-4.1-mini-2025-04-14`. The deployable artifact is a set of instructions for the existing predictors (four on HotpotQA and HoVer, one on AIME). Three role definitions and the training controller live alongside this README.
 
-## Setup
+## One-command runs
+
+Install Git, Python 3 and uv. Export `OPENAI_API_KEY` in your shell. For an OpenAI-compatible relay, also export `OPENAI_BASE_URL`. Run from the root of CodeFree-Evolution:
+
+| Command | Outputs |
+|---|---|
+| `./codefree compare` | Five-repeat tests of all 17 distinct released comparator versions |
+| `./codefree evolve` | Three-Skill training on all three benchmarks, five epochs, validation selection, frozen instructions and five-repeat test |
+| `./codefree v1` | Same-runtime reference for the archived CodeFree v1 instructions |
+| `./codefree reapo-search` | Independent official ReAct searches followed by five-repeat tests of their selected snapshots |
+| `./codefree all` | All four workflows in the same results directory |
+| `./codefree results` | Re-export verified results from disk, without model calls |
+
+The default checkout is `~/.cache/codefree-evolution/v1.0.0`. The default output is `~/codefree-results`. Supply `--output` to choose another study directory; use the same path to resume. `--plan` previews the work before downloading data or making API calls. `--bench` and, for comparisons, `--method` select a subset. `--jobs` sets the number of simultaneous benchmarks; each retrieval worker needs memory for the Wikipedia index. To reuse an initialized official environment, pass `--gym /path/to/agents-gym-core --python /path/to/its/venv/bin/python`.
+
+Open `results/index.html` to inspect the three leaderboards. `results/scores.json` and `results/<benchmark>/leaderboard.csv` contain the correct counts, five numerators, paper reference and score difference. Pending rows have blank scores. Each completed three-Skill run also exports `results/<benchmark>/frozen.json`. Raw evaluator records, role handoffs, candidates and decisions are under `cells/<benchmark>/<method>/`. Network outages can be resumed by repeating the original command.
+
+## Manual setup
 
 From the CodeFree-Evolution repository root, use a separate directory for the official checkout and experiment outputs. Python 3.12, Git and uv are required.
 

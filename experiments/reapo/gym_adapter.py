@@ -14,13 +14,7 @@ from pathlib import Path
 
 import yaml
 
-MODEL = "gpt-4.1-mini-2025-04-14"
-BENCH = {
-    "hotpotqa": (150, 300, 300),
-    "hover": (150, 300, 300),
-    "aime_2025_agent": (45, 45, 30),
-}
-HERE = Path(__file__).resolve().parent
+from study import BENCH, MODEL
 
 
 def load(path):
