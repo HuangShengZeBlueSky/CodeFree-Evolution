@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -47,27 +48,26 @@ class Gym:
         self.tree = out / "gym"
         if not self.tree.exists():
             # Atomically publish a complete tree even if initialization is interrupted.
-            staging = out / "gym.preparing"
-            if staging.exists():
-                shutil.rmtree(staging)
-            staging.mkdir()
             if source == out or source in out.parents:
                 raise ValueError(
                     "Put the experiment output outside the source gym checkout"
                 )
-            shutil.copytree(
-                source / "src",
-                staging / "src",
-                ignore=shutil.ignore_patterns("__pycache__"),
-            )
-            shutil.copy2(source / "pyproject.toml", staging)
             gepa = (source / "gepa-artifact").resolve()
             if not (gepa / "gepa_artifact").is_dir():
                 raise ValueError(
                     "Initialize the official gepa-artifact submodule first"
                 )
-            (staging / "gepa-artifact").symlink_to(gepa, target_is_directory=True)
-            staging.rename(self.tree)
+            with tempfile.TemporaryDirectory(dir=out) as tmp:
+                staging = Path(tmp) / "gym"
+                staging.mkdir()
+                shutil.copytree(
+                    source / "src",
+                    staging / "src",
+                    ignore=shutil.ignore_patterns("__pycache__"),
+                )
+                shutil.copy2(source / "pyproject.toml", staging)
+                (staging / "gepa-artifact").symlink_to(gepa, target_is_directory=True)
+                staging.rename(self.tree)
         self.agent = self.tree / "src/agents_gym_core/agents" / bench
         self.registry = self.agent / "versions.yaml"
         self.env = dict(
@@ -217,6 +217,11 @@ class Gym:
             summary["runs_mean"], sum(per) / len(found), abs_tol=0.0001
         ):
             raise ValueError("Official mean disagrees with per-case records")
+        for i, correct in enumerate(per, 1):
+            if not math.isclose(
+                summary["runs"][f"run_{i}"], correct / len(names), abs_tol=0.0001
+            ):
+                raise ValueError(f"Official run {i} disagrees with per-case records")
         save(
             folder / "audited.json",
             dict(version=version, n=len(names), repeats=repeats, correct=per),

@@ -5,7 +5,6 @@ from openai import OpenAI
 from gym_adapter import MODEL, load, save, trace_text
 
 TEXT = {"type": "string"}
-NAMES = {"type": "array", "items": TEXT}
 ACTION = {"type": "string", "enum": ["edit", "skip"]}
 
 
@@ -15,6 +14,17 @@ def obj(fields):
         "properties": fields,
         "required": list(fields),
         "additionalProperties": False,
+    }
+
+
+def identifiers(allowed):
+    choices = list(allowed)
+    item = {"type": "string", "enum": choices} if choices else {"type": "string"}
+    return {
+        "type": "array",
+        "items": item,
+        "maxItems": len(choices),
+        "description": "Exact IDs only. Put explanations in reason.",
     }
 
 
@@ -44,9 +54,9 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
             dict(
                 action=ACTION,
                 reason=TEXT,
-                failures=NAMES,
-                controls=NAMES,
-                scope=NAMES,
+                failures=identifiers(k for k in cards if cards[k]["score"] == 0),
+                controls=identifiers(k for k in cards if cards[k]["score"] == 1),
+                scope=identifiers(parent),
                 prediction=TEXT,
                 falsifier=TEXT,
             )
@@ -58,7 +68,12 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
                 reason=TEXT,
                 edits={
                     "type": "array",
-                    "items": obj(dict(module=TEXT, instruction=TEXT)),
+                    "items": obj(
+                        dict(
+                            module={"type": "string", "enum": diagnosis["scope"]},
+                            instruction=TEXT,
+                        )
+                    ),
                 },
             )
         )
@@ -68,7 +83,7 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
             "Read the original labeled case card, or page through recorded solver model spans.",
             obj(
                 dict(
-                    name=TEXT,
+                    name={"type": "string", "enum": list(cards)},
                     section={"type": "string", "enum": ["card", "trace"]},
                     offset={"type": "integer", "minimum": 0},
                 )
@@ -164,7 +179,14 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
                                 or any(cards[k]["score"] != 0 for k in failure)
                             ):
                                 raise ValueError(
-                                    "Cite at least two distinct inspected failures"
+                                    "Use only case IDs from prior tool replies. Inspected failed IDs: "
+                                    + str(
+                                        sorted(
+                                            k
+                                            for k in seen_before_reply
+                                            if cards[k]["score"] == 0
+                                        )
+                                    )
                                 )
                             if (
                                 not control <= seen_before_reply
@@ -175,7 +197,14 @@ def role(kind, folder, skill, parent, cards, paths, history, diagnosis=None):
                                 )
                             ):
                                 raise ValueError(
-                                    "Cite an inspected passing control when available"
+                                    "Use only case IDs. Inspected passing IDs: "
+                                    + str(
+                                        sorted(
+                                            k
+                                            for k in seen_before_reply
+                                            if cards[k]["score"] == 1
+                                        )
+                                    )
                                 )
                             if (
                                 not 1 <= len(scope) <= 2
