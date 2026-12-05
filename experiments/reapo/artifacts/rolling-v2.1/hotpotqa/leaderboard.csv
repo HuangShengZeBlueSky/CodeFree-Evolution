@@ -1,0 +1,10 @@
+benchmark,method,status,correct,total,paper_percent,delta_points,score_percent,correct_by_repeat,evidence
+hotpotqa,baseline-test,verified,555,1500,39.3,-2.3,37.0,"[117, 109, 106, 112, 111]",cells/hotpotqa/baseline-test/evals/published-baseline-test/audited.json
+hotpotqa,miprov2-nd-test,verified,444,1500,34.3,-4.7,29.6,"[92, 89, 91, 90, 82]",cells/hotpotqa/miprov2-nd-test/evals/published-miprov2-nd-test/audited.json
+hotpotqa,miprov2-test,verified,944,1500,62.7,0.2333,62.9333,"[187, 188, 191, 187, 191]",cells/hotpotqa/miprov2-test/evals/published-miprov2-test/audited.json
+hotpotqa,gepa__gpt-4.1-mini-test,verified,1029,1500,68.5,0.1,68.6,"[205, 208, 205, 203, 208]",cells/hotpotqa/gepa__gpt-4.1-mini-test/evals/published-gepa__gpt-4.1-mini-test/audited.json
+hotpotqa,gepa-merge__gpt-4.1-mini-test,verified,997,1500,67.1,-0.6333,66.4667,"[200, 201, 198, 203, 195]",cells/hotpotqa/gepa-merge__gpt-4.1-mini-test/evals/published-gepa-merge__gpt-4.1-mini-test/audited.json
+hotpotqa,reapo__gpt-4.1-mini-test,verified,1031,1500,68.5,0.2333,68.7333,"[207, 206, 204, 208, 206]",cells/hotpotqa/reapo__gpt-4.1-mini-test/evals/published-reapo__gpt-4.1-mini-test/audited.json
+hotpotqa,codefree-v1,verified,613,1500,,,40.8667,"[121, 121, 121, 129, 121]",cells/hotpotqa/codefree-v1/evals/replay/audited.json
+hotpotqa,reapo-fresh,verified,840,1500,,,56.0,"[167, 172, 170, 162, 169]",cells/hotpotqa/reapo-fresh/evals/replay/audited.json
+hotpotqa,codefree-three-skill,verified,952,1500,,,63.4667,"[189, 188, 192, 191, 192]",cells/hotpotqa/codefree-three-skill/evals/test-frozen/audited.json

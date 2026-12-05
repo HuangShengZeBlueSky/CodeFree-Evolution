@@ -89,6 +89,18 @@ The v2.1 protocol is fixed before training. The default is five seeded passes ov
 
 The preregistered ceiling across the three tasks is 3,450 training positions for parent plus child, 3,870 validation positions and 3,150 frozen test positions. Skipped proposals and previously evaluated validation versions reduce usage. Optimizer calls are additional. This budget differs from ReAPO's five full training proposals. Report actual rollout and token costs alongside accuracy for efficiency comparisons.
 
+## Completed five-epoch study
+
+The [frozen three-Skill outputs, training audits and full leaderboards](artifacts/rolling-v2.1) contain all 26 verified cells. Each task used one search trajectory. The five test repeats evaluate its validation-selected instructions.
+
+| Task | Same-runtime R0 | CodeFree v1 | CodeFree v2.1 | Released ReAPO | Independent ReAPO search |
+|---|---:|---:|---:|---:|---:|
+| HotpotQA | 37.00 | 40.87 | 63.47 | 68.73 | 56.00 |
+| HoVer | 44.07 | 46.67 | 46.80 | 54.67 | 55.33 |
+| AIME-2025 | 47.33 | 44.00 | 46.67 | 50.67 | 48.67 |
+
+Percentages are five-repeat test means. On AIME, validation selected the base instructions, so the two base scores measure separate draws. The independent HoVer ReAPO optimizer ended after four scored proposals. To evaluate a released CodeFree v2.1 artifact, run the replay command above with `--candidate "$CF/artifacts/rolling-v2.1/hotpotqa/frozen.json"` and the matching benchmark.
+
 ## Read a run
 
 Start with `plan.json` for the fixed schedule, `batches/*/decision.json` for paired checks and `epoch-*.json` for validation selection. Interrupted roles resume from the same saved conversation and tool responses. Each model role saves actual requests and responses in `api.jsonl`, its case reads in `tools.jsonl`, and the accepted handoff in `result.json`. Solver calls and evaluator results are in `evals/`. The frozen artifact is `frozen.json`; `test.json` holds the five test numerators. These directories can contain dataset text and model output. Keep local run directories outside the source repository.

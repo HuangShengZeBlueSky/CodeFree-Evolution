@@ -1,0 +1,12 @@
+{
+  "benchmark": "hotpotqa",
+  "version": "e01-b03",
+  "validation_correct": 202,
+  "validation_n": 300,
+  "candidate": {
+    "summarize1": "Given the fields `question`, `passages`, produce the fields `summary`.",
+    "summarize2": "Given the fields `question`, `context`, `passages`, produce the fields `summary`.",
+    "create_query_hop2": "Given the fields `question`, `summary_1`, produce the fields `query`.",
+    "final_answer": "Produce concise, exact answers matching expected format. Output only the minimal phrase or word that directly answers the question, avoiding full sentences or additional explanations. Ensure factual correctness and strict adherence to concise answer format."
+  }
+}

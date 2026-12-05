@@ -1,0 +1,74 @@
+{
+  "benchmark": "hover",
+  "loop_version": "2.1",
+  "model": "gpt-4.1-mini-2025-04-14",
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_positions": 150,
+      "epoch_parent": "base",
+      "val_correct": 127,
+      "val_n": 300,
+      "retained": "base",
+      "retained_val_correct": 127
+    },
+    {
+      "epoch": 2,
+      "train_positions": 150,
+      "epoch_parent": "e02-b02",
+      "val_correct": 141,
+      "val_n": 300,
+      "retained": "e02-b02",
+      "retained_val_correct": 141
+    },
+    {
+      "epoch": 3,
+      "train_positions": 150,
+      "epoch_parent": "e02-b02",
+      "val_correct": 141,
+      "val_n": 300,
+      "retained": "e02-b02",
+      "retained_val_correct": 141
+    },
+    {
+      "epoch": 4,
+      "train_positions": 150,
+      "epoch_parent": "e02-b02",
+      "val_correct": 141,
+      "val_n": 300,
+      "retained": "e02-b02",
+      "retained_val_correct": 141
+    },
+    {
+      "epoch": 5,
+      "train_positions": 150,
+      "epoch_parent": "e02-b02",
+      "val_correct": 141,
+      "val_n": 300,
+      "retained": "e02-b02",
+      "retained_val_correct": 141
+    }
+  ],
+  "decisions": {
+    "train_positions": 930,
+    "reject": 5,
+    "skip": 19,
+    "promote": 1
+  },
+  "validation_positions": 600,
+  "selected": "e02-b02",
+  "validation_correct": 141,
+  "test": {
+    "version": "e02-b02",
+    "n": 300,
+    "repeats": 5,
+    "correct": 702,
+    "per_run": [
+      138,
+      147,
+      140,
+      137,
+      140
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "benchmark": "aime_2025_agent",
+  "version": "base",
+  "validation_correct": 21,
+  "validation_n": 45,
+  "candidate": {
+    "solve": "Solve the problem and provide the answer in the correct format."
+  }
+}

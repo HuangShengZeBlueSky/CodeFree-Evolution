@@ -1,0 +1,10 @@
+benchmark,method,status,correct,total,paper_percent,delta_points,score_percent,correct_by_repeat,evidence
+hover,baseline-test,verified,661,1500,43.9,0.1667,44.0667,"[123, 129, 143, 132, 134]",cells/hover/baseline-test/evals/published-baseline-test/audited.json
+hover,miprov2-nd-test,verified,698,1500,47.1,-0.5667,46.5333,"[140, 138, 135, 143, 142]",cells/hover/miprov2-nd-test/evals/published-miprov2-nd-test/audited.json
+hover,miprov2-test,verified,736,1500,48.9,0.1667,49.0667,"[143, 152, 144, 152, 145]",cells/hover/miprov2-test/evals/published-miprov2-test/audited.json
+hover,gepa__gpt-4.1-mini-test,verified,795,1500,52.3,0.7,53.0,"[159, 158, 158, 157, 163]",cells/hover/gepa__gpt-4.1-mini-test/evals/published-gepa__gpt-4.1-mini-test/audited.json
+hover,gepa-merge__gpt-4.1-mini-test,verified,780,1500,51.3,0.7,52.0,"[158, 155, 156, 156, 155]",cells/hover/gepa-merge__gpt-4.1-mini-test/evals/published-gepa-merge__gpt-4.1-mini-test/audited.json
+hover,reapo__gpt-4.1-mini-test,verified,820,1500,54.3,0.3667,54.6667,"[162, 161, 162, 169, 166]",cells/hover/reapo__gpt-4.1-mini-test/evals/published-reapo__gpt-4.1-mini-test/audited.json
+hover,codefree-v1,verified,700,1500,,,46.6667,"[141, 130, 146, 138, 145]",cells/hover/codefree-v1/evals/replay/audited.json
+hover,reapo-fresh,verified,830,1500,,,55.3333,"[167, 171, 163, 163, 166]",cells/hover/reapo-fresh/evals/replay/audited.json
+hover,codefree-three-skill,verified,702,1500,,,46.8,"[138, 147, 140, 137, 140]",cells/hover/codefree-three-skill/evals/test-frozen/audited.json

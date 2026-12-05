@@ -1,0 +1,74 @@
+{
+  "benchmark": "hotpotqa",
+  "loop_version": "2.1",
+  "model": "gpt-4.1-mini-2025-04-14",
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_positions": 150,
+      "epoch_parent": "e01-b03",
+      "val_correct": 202,
+      "val_n": 300,
+      "retained": "e01-b03",
+      "retained_val_correct": 202
+    },
+    {
+      "epoch": 2,
+      "train_positions": 150,
+      "epoch_parent": "e02-b04",
+      "val_correct": 195,
+      "val_n": 300,
+      "retained": "e01-b03",
+      "retained_val_correct": 202
+    },
+    {
+      "epoch": 3,
+      "train_positions": 150,
+      "epoch_parent": "e03-b04",
+      "val_correct": 196,
+      "val_n": 300,
+      "retained": "e01-b03",
+      "retained_val_correct": 202
+    },
+    {
+      "epoch": 4,
+      "train_positions": 150,
+      "epoch_parent": "e01-b03",
+      "val_correct": 202,
+      "val_n": 300,
+      "retained": "e01-b03",
+      "retained_val_correct": 202
+    },
+    {
+      "epoch": 5,
+      "train_positions": 150,
+      "epoch_parent": "e05-b02",
+      "val_correct": 196,
+      "val_n": 300,
+      "retained": "e01-b03",
+      "retained_val_correct": 202
+    }
+  ],
+  "decisions": {
+    "train_positions": 1140,
+    "promote": 5,
+    "reject": 8,
+    "skip": 12
+  },
+  "validation_positions": 1500,
+  "selected": "e01-b03",
+  "validation_correct": 202,
+  "test": {
+    "version": "e01-b03",
+    "n": 300,
+    "repeats": 5,
+    "correct": 952,
+    "per_run": [
+      189,
+      188,
+      192,
+      191,
+      192
+    ]
+  }
+}
