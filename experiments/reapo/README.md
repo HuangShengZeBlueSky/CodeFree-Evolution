@@ -140,3 +140,18 @@ Percentages are five-repeat test means. On AIME, validation selected the base in
 ## Read a run
 
 Start with `plan.json` for the fixed schedule, `batches/*/decision.json` for paired checks and `epoch-*.json` for validation selection. Interrupted roles resume from the same saved conversation and tool responses. Each model role saves actual requests and responses in `api.jsonl`, its case reads in `tools.jsonl`, and the accepted handoff in `result.json`. Solver calls and evaluator results are in `evals/`. The frozen artifact is `frozen.json`; `test.json` holds the five test numerators. These directories can contain dataset text and model output. Keep local run directories outside the source repository.
+
+## Three-way competition
+
+Run `./codefree race` for a new search from the official initial instructions. The optional warm start below uses two previous **CodeFree** studies. Only their frozen instructions and validation counts determine the starting parent. This is a continuation, so disclose the previous search costs separately. A new output directory is required when changing the seeds, skill texts or protocol.
+
+```bash
+./codefree race --plan --seed-run ~/codefree-terra --seed-run ~/codefree-paired
+./codefree race --seed-run ~/codefree-terra --seed-run ~/codefree-paired --output ~/codefree-race
+```
+
+The [controller](race.py) runs five seeded passes with three [roles](skills/race). Each batch evaluates the parent and three competing edits on the same 30 questions (15 for AIME). The monitor can see 18 (9 for AIME). At most five failures and three controls reach the attributor and reviser. A candidate needs a strictly higher total and no loss on the 12 withheld questions (6 for AIME). Selection favors the best total, then the withheld count, then proposal order. Withheld questions rotate across epochs. Validation and test examples are excluded from role messages.
+
+After the five passes, evaluate distinct epoch endpoints, the original and up to two seeds on validation. Reevaluate the two finalists twice more on validation and choose the highest pooled count, breaking ties by first-pass order. Only the frozen winner receives five test repeats. With two seeds the new training plus validation ceilings are 6,600 per retrieval task and 1,440 for AIME. The previous searches, optimizer requests and final test are additional. These figures do not establish a matched end-to-end cost comparison against fresh searches.
+
+Open the output directory's index.html for live counts. Inspect cells/<benchmark>/batches for evidence, role messages and decisions. Each evaluation uses the official gym and per-question audits. Rerun the same command to resume. The optional --report flag rebuilds the dashboard offline. The race directory has its own format, separate from the paper command.

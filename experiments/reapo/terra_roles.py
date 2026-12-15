@@ -118,7 +118,7 @@ def validate(kind, x, p):
             pool = [k for k, c in p["panel"].items() if c["score"] == v]
             subset(f, pool, min(num, len(pool)))
         subset("priority", mods)
-        if p.get("protocol") == "paired" and (
+        if p.get("protocol") in ("paired", "race") and (
             len(x["failures"]) > 5 or len(x["controls"]) > 3
         ):
             raise ValueError("Choose at most five failures and three controls")
@@ -127,8 +127,28 @@ def validate(kind, x, p):
         for k in ["mechanism", "alternative", "prediction", "falsifier"]:
             nonempty(k)
         subset("cases", p["monitor"]["failures"], min(2, len(p["monitor"]["failures"])))
-        if p["round"] == 1 and set(x["scope"]) != mods:
+        if p.get("protocol") != "race" and p["round"] == 1 and set(x["scope"]) != mods:
             raise ValueError("Opening proposal must cover all active slots")
+    if kind == "revise" and p.get("protocol") == "race":
+        proposals = x.get("proposals")
+        if not isinstance(proposals, list) or len(proposals) != 3:
+            raise ValueError("Exactly three proposals required")
+        seen = set()
+        for i, item in enumerate(proposals):
+            edits = item.get("edits") if isinstance(item, dict) else None
+            allowed = set(p["diagnosis"]["scope"]) if i == 0 else mods
+            if not isinstance(edits, dict) or not edits or not set(edits) <= allowed:
+                raise ValueError("Invalid module scope in proposal " + str(i + 1))
+            validate(
+                "revise",
+                item,
+                dict(p, protocol="single", diagnosis={"scope": list(edits)}),
+            )
+            key = json.dumps({k: v.strip() for k, v in edits.items()}, sort_keys=True)
+            if key in seen:
+                raise ValueError("Provide three distinct edits")
+            seen.add(key)
+        return x
     if kind == "revise":
         nonempty("risk")
         edits = x.get("edits")
