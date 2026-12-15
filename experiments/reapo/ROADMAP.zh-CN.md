@@ -1,5 +1,13 @@
 # CodeFree Evolution · Terra 三榜实验路线图
 
+## 快速读代码
+
+先读 [loop.py](loop.py) 的 evolve。它先测初版，再按监控、归因、改写的顺序交接，复测后决定下一轮父版。要改变选拔方式，看 shortlist 和 choose。要改变 AI 的判断，直接读 [监控](skills/terra/monitor/SKILL.md)、[归因](skills/terra/attribute/SKILL.md)、[改写](skills/terra/revise/SKILL.md)。三个任务各自能改哪些字段，见 [任务说明](skills/terra/tasks.json)。
+
+默认命令保留 Terra 01 的输入。新增的 [paired 协议](skills/paired) 可用 `./codefree paper --only ours --protocol paired` 独立运行。它把“本题在两个版本上的不同表现”明确交给 AI。监控拿到精简案例，归因和改写拿到选中题目的两份输出。第一轮没有历史对照。晋升后用原父版作对照，拒绝后用落选候选作对照。当前版本和对照版本分别标明，避免把退步的方向看反。默认独立目录为 ~/codefree-paired。原版成绩归原版，新协议需要单独实跑。
+
+离线审计会从原始训练记录重建每次消息，并检查模型名、角色交接、格式纠正、指令实装、逐题翻转、晋升和验证选拔。看板单列实际候选轮数。即便控制器正常退出，也可能出现官方优化器提前结束的情况。
+
 ## 01　先把两类问题分开
 
 第一，别人拿到仓库，能否在相同题目上复测已发布的指令？用官方测试器载入各方法的成品，核对每题每遍。第二，同一款优化器、同一预算下，三 Skill 能否产生更好的指令？用 Terra 独立驱动 CodeFree 与 ReAPO，再让固定的 Mini 做题。两类结果在同一页面展示，论文按来源分别解释。

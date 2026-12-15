@@ -6,16 +6,18 @@ import re
 import time
 
 from gym_adapter import bind, load, save, trace_text, evidence
-from study import HERE
+from study import HERE, OPT
 from transport import ProviderOutage, retryable
 
-OPT = "gpt-6.1-terra"
-ROLES = ("monitor", "attribute", "revise")
+from loop import HANDOFF
+
+ROLES = tuple(k for k, _ in HANDOFF)
 
 
-def skills():
+def skills(protocol="terra-1"):
+    directory = {"terra-1": "terra", "paired": "paired"}[protocol]
     return {
-        name: (HERE / "skills" / "terra" / name / "SKILL.md").read_text()
+        name: (HERE / "skills" / directory / name / "SKILL.md").read_text()
         for name in ROLES
     }
 
@@ -56,10 +58,12 @@ def card(row, scored):
     return c
 
 
-def panel(train, records, step, reference=None):
+def panel(train, records, step, reference=None, *, paired=False):
     # No validation or test records are accepted by this function.
     if set(records) != {(n, 1) for n in train}:
         raise ValueError("Training panel coverage mismatch")
+    if reference is not None and set(reference) != set(records):
+        raise ValueError("Contrast must cover the same training cases")
     rng = random.Random(41 + step)
     selected = {}
     for score, limit in ((0, 12), (1, 6)):
@@ -69,6 +73,12 @@ def panel(train, records, step, reference=None):
             keys.sort(key=lambda n: reference[n, 1][0] == score)
         for k in keys[:limit]:
             selected[k] = card(train[k], records[k, 1])
+            if paired and reference is not None:
+                other = card(train[k], reference[k, 1])
+                selected[k]["comparison"] = {
+                    key: other[key]
+                    for key in ("score", "actual", "stage_outputs_in_order")
+                }
     return selected
 
 
@@ -94,12 +104,18 @@ def validate(kind, x, p):
         if not isinstance(x.get(k), str) or not x[k].strip():
             raise ValueError("Missing " + k)
 
+    if kind not in ROLES:
+        raise ValueError("Unknown role " + kind)
     nonempty("reason")
     if kind == "monitor":
         for f, v, num in [("failures", 0, 3), ("controls", 1, 2)]:
             pool = [k for k, c in p["panel"].items() if c["score"] == v]
             subset(f, pool, min(num, len(pool)))
         subset("priority", mods)
+        if p.get("protocol") == "paired" and (
+            len(x["failures"]) > 5 or len(x["controls"]) > 3
+        ):
+            raise ValueError("Choose at most five failures and three controls")
     if kind == "attribute":
         subset("scope", mods)
         for k in ["mechanism", "alternative", "prediction", "falsifier"]:
@@ -136,20 +152,28 @@ def validate(kind, x, p):
     return x
 
 
-def invoke(kind, folder, skill, packet):
-    from openai import OpenAI, APIError
-
-    folder.mkdir(parents=True, exist_ok=True)
-    messages = [
+def messages_for(skill, packet):
+    return [
         dict(role="system", content=skill),
         dict(
             role="user", content=json.dumps(packet, ensure_ascii=False, sort_keys=True)
         ),
     ]
-    bind(folder / "input.json", messages)
-    if (folder / "result.json").exists():
-        return validate(kind, load(folder / "result.json"), packet)
-    client = OpenAI(timeout=360, max_retries=0)
+
+
+def invoke(kind, folder, skill, packet, *, offline=False):
+    """Use the saved request/response chain for recovery and for read-only audits."""
+    messages = messages_for(skill, packet)
+
+    def record(path, value):
+        if offline:
+            if load(path) != value:
+                raise ValueError(f"Replay mismatch in {path}")
+        else:
+            bind(path, value)
+
+    record(folder / "input.json", messages)
+    cached = (folder / "result.json").exists()
     for attempt in range(3):
         turn = folder / f"call-{attempt+1}"
         body = dict(
@@ -158,8 +182,13 @@ def invoke(kind, folder, skill, packet):
             messages=messages,
             response_format={"type": "json_object"},
         )
-        bind(turn / "request.json", body)
+        record(turn / "request.json", body)
         if not (turn / "response.json").exists():
+            if offline or cached:
+                raise ValueError(f"Missing saved optimizer response in {turn}")
+            from openai import OpenAI, APIError
+
+            client = OpenAI(timeout=360, max_retries=0)
             try:
                 raw = client.chat.completions.create(**body).model_dump(mode="json")
             except APIError as exc:
@@ -175,9 +204,12 @@ def invoke(kind, folder, skill, packet):
                 ) from None
             save(turn / "response.json", raw)
         raw = load(turn / "response.json")
-        if raw["model"] != OPT:
-            raise ValueError("Unexpected optimizer model " + raw["model"])
-        text = raw["choices"][0]["message"]["content"] or ""
+        if raw.get("model") != OPT:
+            raise ValueError(f"Unexpected optimizer model {raw.get('model')}")
+        choices = raw.get("choices") or []
+        text = (choices[0].get("message") or {}).get("content") if choices else ""
+        if not isinstance(text, str):
+            text = ""
         try:
             result = validate(kind, json.loads(text), packet)
         except (ValueError, TypeError) as e:
@@ -185,8 +217,12 @@ def invoke(kind, folder, skill, packet):
                 dict(role="assistant", content=text),
                 dict(role="user", content="Correct JSON contract: " + str(e)),
             ]
-            save(turn / "invalid.json", {"error": str(e)})
+            record(turn / "invalid.json", {"error": str(e)})
             continue
-        save(folder / "result.json", result)
+        if (turn / "invalid.json").exists():
+            raise ValueError(f"Conflicting success and invalid marker at {turn}")
+        if offline and len(list(folder.glob("call-*/response.json"))) != attempt + 1:
+            raise ValueError(f"Unexpected extra responses in {folder}")
+        record(folder / "result.json", result)
         return result
     raise ValueError(f"Three invalid {kind} handoffs in {folder}")

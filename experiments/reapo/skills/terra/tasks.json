@@ -1,0 +1,26 @@
+{
+  "hover": {
+    "task": "Retrieve every required Wikipedia title. The first BM25 search uses the claim directly. Later BM25 searches use the generated queries. Union of 7, 7 and 10 passages is scored. One missing title fails.",
+    "execution_order": [
+      "summarize1",
+      "create_query_hop2",
+      "summarize2",
+      "create_query_hop3"
+    ]
+  },
+  "hotpotqa": {
+    "task": "Two BM25 searches each retrieve 7 passages, first for the question then for query 2. The final predictor sees only the question and two summaries. Normalized answer exact match.",
+    "execution_order": [
+      "summarize1",
+      "create_query_hop2",
+      "summarize2",
+      "final_answer"
+    ]
+  },
+  "aime_2025_agent": {
+    "task": "Solve the contest problem. Provide reasoning and an integer answer from 0 to 999 in the DSPy fields. The final integer alone is scored.",
+    "execution_order": [
+      "solve"
+    ]
+  }
+}

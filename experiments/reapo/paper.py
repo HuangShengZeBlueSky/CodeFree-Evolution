@@ -11,13 +11,18 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from study import HERE, MODEL, BENCH, RELEASE, methods
+from study import (
+    HERE,
+    MODEL,
+    BENCH,
+    RELEASE,
+    methods,
+    OURS_TERRA as OURS,
+    REAPO_TERRA as NATIVE,
+    REAPO_TERRA_VAL as MATCH,
+    OPT,
+)
 from suite import prepare, atomic_text, encoded, read
-
-OURS = "codefree-terra"
-NATIVE = "reapo-terra"
-MATCH = "reapo-terra-val"
-OPT = "gpt-6.1-terra"
 
 
 def plan(benches, only):
@@ -113,18 +118,17 @@ def execute(args, root, gym, py, env, tasks):
     from paper_board import publish
     from terra_roles import skills
     from transport import ProviderOutage
-    from terra import OPT as role_opt
 
-    assert OPT == role_opt
     root.mkdir(exist_ok=True, parents=True)
     lock = (root / "paper.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     expected = read(root / "schedule.json") if (root / "schedule.json").exists() else {}
     for b, names in tasks.items():
         expected[b] = list(dict.fromkeys(expected.get(b, []) + names))
-    atomic_text(root / "schedule.json", encoded(expected))
     if any(OURS in names for names in tasks.values()):
-        bind(root / "protocol/skills.json", skills())
+        bind(root / "protocol/skills.json", skills(args.protocol))
+        bind(root / "protocol/loop.json", {"protocol": args.protocol, "rounds": 5})
+    atomic_text(root / "schedule.json", encoded(expected))
     splits = {b: preflight(gym, b, root) for b in tasks}
     done = threading.Event()
 
@@ -136,7 +140,8 @@ def execute(args, root, gym, py, env, tasks):
                 print("Report:", str(e), flush=True)
             done.wait(25)
 
-    threading.Thread(target=report, daemon=True).start()
+    publisher = threading.Thread(target=report, daemon=True)
+    publisher.start()
     errors = []
 
     def work(item):
@@ -166,6 +171,12 @@ def execute(args, root, gym, py, env, tasks):
             raise ProviderOutage("Repeated provider outage")
 
         try:
+            # A verified cell is immutable. Recheck raw results at the end without
+            # resending a paid request if an archive has been damaged.
+            if (cell / "state.json").exists() and read(cell / "state.json")[
+                "status"
+            ] == "verified":
+                return
             state("running")
             if m in methods(b):
                 run(
@@ -189,6 +200,8 @@ def execute(args, root, gym, py, env, tasks):
                 v = m
             else:
                 cmd = [py, HERE / "terra.py", gym, cell, b, m, str(args.workers)]
+                if m == OURS:
+                    cmd += ["--protocol", args.protocol]
                 if m != OURS:
                     loc = root / "search" / b
                     loc.mkdir(exist_ok=True, parents=True)
@@ -242,6 +255,7 @@ def execute(args, root, gym, py, env, tasks):
     with ThreadPoolExecutor(args.jobs) as pool:
         list(pool.map(run_bench, tasks))
     done.set()
+    publisher.join()
     from paper_audit import recheck
 
     recheck(root)
@@ -255,7 +269,13 @@ def execute(args, root, gym, py, env, tasks):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--output", type=Path, default=Path.home() / "codefree-terra")
+    p.add_argument("--output", type=Path)
+    p.add_argument(
+        "--protocol",
+        choices=["terra-1", "paired"],
+        default="terra-1",
+        help="Choose the CodeFree context and skill pack",
+    )
     p.add_argument(
         "--gym", type=Path, default=Path.home() / ".cache/codefree-evolution" / RELEASE
     )
@@ -275,7 +295,15 @@ def main():
     )
     p.add_argument("--prepared", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
-    root = a.output.expanduser().resolve()
+    root = (
+        (
+            a.output
+            or Path.home()
+            / ("codefree-terra" if a.protocol == "terra-1" else "codefree-paired")
+        )
+        .expanduser()
+        .resolve()
+    )
     gym = a.gym.expanduser().resolve()
     tasks = plan(a.bench or BENCH, a.only)
     if a.workers < 1 or a.jobs < 1:
@@ -285,6 +313,7 @@ def main():
             encoded(
                 dict(
                     cells=tasks,
+                    protocol=a.protocol,
                     total=sum(map(len, tasks.values())),
                     optimizer=OPT,
                     solver=MODEL,

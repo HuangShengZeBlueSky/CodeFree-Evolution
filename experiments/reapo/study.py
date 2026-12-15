@@ -5,6 +5,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MODEL = "gpt-4.1-mini-2025-04-14"
 RELEASE = "v1.0.0"
+OPT = "gpt-6.1-terra"
+OURS_TERRA = "codefree-terra"
+REAPO_TERRA = "reapo-terra"
+REAPO_TERRA_VAL = "reapo-terra-val"
 BENCH = {
     "hotpotqa": (150, 300, 300),
     "hover": (150, 300, 300),

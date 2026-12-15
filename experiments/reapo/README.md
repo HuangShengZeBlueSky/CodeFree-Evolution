@@ -2,6 +2,17 @@
 
 ## Terra study
 
+Start with [the loop](loop.py) and [the three prompts](skills/terra). The loop receives a training evaluator, a sampler, a role caller and a recorder. It has no validation or test accessor. The host in [terra.py](terra.py) binds those dependencies and runs validation selection and frozen testing after search. [Task metadata](skills/terra/tasks.json) lists the permitted solver modules in execution order. [Role contracts](terra_roles.py) enforce IDs, edit scope and saved API exchanges.
+
+| Protocol | Evidence sent to the optimizer | Command |
+|---|---|---|
+| Original Terra study | Each role reads the same full panel of up to 18 examples and the accumulated handoffs | `./codefree paper --only ours` |
+| [Paired evidence](skills/paired) | Monitor sees compact outcomes. Attribution and revision see 3–5 failures and 2–3 successes when available, with the same cases under the previous alternative from round 2 onward | `./codefree paper --only ours --protocol paired` |
+
+The paired protocol defaults to a separate directory, `~/codefree-paired`. It is an experimental variant. The first round has no earlier alternative. After a rejected trial the current parent remains in place and the rejected candidate supplies the contrast. After a promotion the former parent supplies it. A score flip under stochastic sampling does not establish causality.
+
+To verify a completed study locally, use `./codefree paper --audit --output /path/to/study`. The audit reconstructs all three role inputs from stored training outputs, checks the requests and responses (including JSON corrections), and replays edits, row-level regressions, promotions and final selection. It checks ReAPO's actual scored rounds against the snapshots used for evaluation. Both ReAPO selectors refer to the same search. Report observed proposals and training positions separately from the nominal limit of five proposals. The audit makes no inference calls. It requires the full local study directory, including evaluator outputs and private gym copies.
+
 [Detailed research plan, fallback decisions and audit guide](ROADMAP.zh-CN.md)
 
 From the repository root, install Git, Python 3 and uv. Provide `OPENAI_API_KEY` and optionally `OPENAI_BASE_URL` through the shell. The endpoint must support Chat Completions, JSON object responses and tool calling for `gpt-6.1-terra`, and the official solver snapshot `gpt-4.1-mini-2025-04-14`. The jobs are billable. The two retrieval tasks share a large local Wikipedia index. Allow additional memory when running multiple benchmarks concurrently.

@@ -4,7 +4,6 @@ import csv
 import io
 import json
 import time
-from pathlib import Path
 from study import HERE, MODEL, BENCH, PAPER, RELEASES
 from suite import atomic_text, encoded, read
 
@@ -15,6 +14,8 @@ def maybe(path, default=None):
 
 def build(root):
     tasks = read(root / "schedule.json")
+    receipts = maybe(root / "results/audit.json", {}).get("cells", [])
+    receipts = {(x["benchmark"], x["method"]): x for x in receipts if x["verified"]}
     entries = []
     for b, versions in tasks.items():
         previous = {
@@ -86,6 +87,7 @@ def build(root):
                                 "gym/tmp_react_optimizer_*/round_*/round_stats.json"
                             )
                         )
+                        if read(x).get("score") is not None
                     ]
                 for path in sorted(cell.glob("rounds/*/decision.json")):
                     r = read(path)
@@ -135,6 +137,19 @@ def build(root):
                 row["progress"].append(
                     dict(name=path.stem, done=done, n=size, audited=ok)
                 )
+            audit = receipts.get((b, m), {}) if state["status"] == "verified" else {}
+            row["proposals"] = (
+                None if released else sum(t["round"] > 0 for t in row["rounds"])
+            )
+            row["training_positions"] = (
+                None if released else len(row["rounds"]) * BENCH[b][0]
+            )
+            row["selected"] = f["id"] if f else None
+            row["protocol"] = maybe(cell / "plan.json", {}).get("protocol")
+            row["test_errors"] = (
+                audit.get("panels", {}).get(label, {}).get("recorded_errors")
+            )
+            row["without_overlap"] = audit.get("selected_without_val_057")
             entries.append(row)
     return entries
 

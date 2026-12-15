@@ -12,7 +12,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import yaml
 
 from study import BENCH, MODEL
 from transport import ProviderOutage, retryable
@@ -91,6 +90,8 @@ class Gym:
         return rows
 
     def baseline(self):
+        import yaml
+
         a = yaml.safe_load(self.registry.read_text())["baseline-test"]["agent"]
         refs = a.get("signature_prompts") or {"solve": a["system_prompt"]}
         return {
@@ -99,6 +100,8 @@ class Gym:
         }
 
     def register(self, ident, prompts, split, extra_prompts=None):
+        import yaml
+
         versions = yaml.safe_load(self.registry.read_text())
         if set(prompts) != set(self.baseline()):
             raise ValueError(

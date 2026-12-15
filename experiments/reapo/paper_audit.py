@@ -3,11 +3,13 @@
 from collections import Counter
 from math import isclose
 
-from study import BENCH, MODEL, RELEASES
+from study import BENCH, MODEL, RELEASES, methods as published_methods
+from replay import replay_ours, replay_reapo, check_deployed
+from terra_roles import OPT
 from suite import atomic_text, encoded, read
 
 
-def check_panel(folder, names, repeats, version, bench):
+def check_panel(folder, names, repeats, version, bench, *, records=None):
     audit = read(folder / "audited.json")
     if (audit["n"], audit["repeats"], audit["version"]) != (
         len(names),
@@ -25,6 +27,8 @@ def check_panel(folder, names, repeats, version, bench):
         if k not in expected or k in results or r["score"] not in (0, 1):
             raise ValueError(f"Bad test record {p}")
         results[k] = int(r["score"])
+        if records is not None:
+            records[k] = (int(r["score"]), p)
         answer = r.get("agent_output") or {}
         if isinstance(answer, dict) and answer.get("type") == "error":
             errors[answer.get("title", "unknown")] += 1
@@ -71,7 +75,20 @@ def recheck(root):
     cells = []
     pending = []
     verified = 0
+    if not schedule:
+        raise ValueError("Empty experiment schedule")
     for b, methods in schedule.items():
+        if (
+            not methods
+            or len(methods) != len(set(methods))
+            or not set(methods)
+            <= set(
+                published_methods(b)
+                + ["codefree-terra", "reapo-terra", "reapo-terra-val"]
+            )
+        ):
+            raise ValueError("Invalid scheduled versions")
+        native = None
         spec = read(root / "protocol" / (b + ".json"))
         ids = {k: [r["name"] for r in v] for k, v in spec["splits"].items()}
         if tuple(len(ids[k]) for k in ("train", "val", "test")) != BENCH[b]:
@@ -83,6 +100,8 @@ def recheck(root):
             if not done:
                 pending.append([b, m])
             panels = {}
+            training = {}
+            search = None
             sensitivity = []
             best = None
             for p in sorted(cell.glob("requests/*.json")):
@@ -110,8 +129,20 @@ def recheck(root):
                     )
                     if req["version"] != expected:
                         raise ValueError(f"Wrong frozen version {p}")
+                if (
+                    split != "test"
+                    and req["version"] != "cf-" + p.stem.split("-", 1)[1] + "-" + split
+                ):
+                    raise ValueError(f"Wrong {split} binding {p}")
                 report, scored = check_panel(
-                    folder, ids[split], repeats, req["version"], b
+                    folder,
+                    ids[split],
+                    repeats,
+                    req["version"],
+                    b,
+                    records=(
+                        training.setdefault(p.stem, {}) if split == "train" else None
+                    ),
                 )
                 panels[p.stem] = report
                 if split == "val" and b == "hover":
@@ -130,6 +161,14 @@ def recheck(root):
                 if m not in RELEASES:
                     frozen = read(cell / "frozen.json")
                     trials = read(cell / "trials.json")
+                    if m == "codefree-terra":
+                        search = replay_ours(root, b, spec, cell, training)
+                    else:
+                        if native is None:
+                            native = replay_reapo(root, b, spec)
+                        expected_trials, search = native
+                        if trials != expected_trials:
+                            raise ValueError("ReAPO snapshot mismatch")
                     if m == "reapo-terra":
                         win = max(trials, key=lambda t: t["correct"])
                     else:
@@ -151,46 +190,39 @@ def recheck(root):
                             best = max(pool, key=lambda t: (idx[t["id"]], -t["round"]))[
                                 "id"
                             ]
-                    if (win["id"], win["candidate"]) != (
-                        frozen["id"],
-                        frozen["candidate"],
+                        for t in pool:
+                            check_deployed(cell, b, t)
+                            val = read(cell / "validation" / (t["id"] + ".json"))
+                            if val != dict(
+                                t,
+                                val_correct=panels["val-" + t["id"]]["correct"][0],
+                                val_n=len(ids["val"]),
+                            ):
+                                raise ValueError(f"Invalid validation receipt {cell}")
+                        win = dict(
+                            win,
+                            val_correct=panels["val-" + win["id"]]["correct"][0],
+                            val_n=len(ids["val"]),
+                        )
+                    check_deployed(cell, b, win)
+                    if any(
+                        frozen.get(k) != v
+                        for k, v in dict(
+                            win, solver=MODEL, optimizer=OPT, benchmark=b
+                        ).items()
                     ):
                         raise ValueError(f"Selection mismatch {cell}")
-                    if m == "codefree-terra":
-                        if len(trials) != 6:
-                            raise ValueError("Expected baseline and five proposals")
-                        parent = trials[0]
-                        for t in trials[1:]:
-                            rd = cell / "rounds" / t["id"]
-                            decision = read(rd / "decision.json")
-                            if any(
-                                not (rd / k / "result.json").exists()
-                                for k in ["monitor", "attribute", "revise"]
-                            ):
-                                raise ValueError("Missing handoff")
-                            if (
-                                decision["parent"] != parent["id"]
-                                or t["correct"]
-                                != panels["train-" + t["id"]]["correct"][0]
-                            ):
-                                raise ValueError("Invalid trajectory")
-                            if {
-                                **parent["candidate"],
-                                **read(rd / "revise/result.json")["edits"],
-                            } != t["candidate"]:
-                                raise ValueError("Wrong edits")
-                            if decision["accepted"] != (
-                                t["correct"] > parent["correct"]
-                            ):
-                                raise ValueError("Bad promotion")
-                            if decision["accepted"]:
-                                parent = t
+                    if read(cell / "test.json") != read(
+                        cell / "evals/test-frozen/audited.json"
+                    ):
+                        raise ValueError(f"Test summary mismatch {cell}")
             cells.append(
                 dict(
                     benchmark=b,
                     method=m,
                     verified=done,
                     panels=panels,
+                    search=search,
                     without_val_057=sensitivity,
                     selected_without_val_057=best,
                 )

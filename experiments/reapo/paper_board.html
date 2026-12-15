@@ -273,7 +273,8 @@ const data = __PAYLOAD__,
   all = Object.keys(bs).filter(b => rows.some(r => r.bench == b)),
   phase = r => {
     let x = r.progress.at(-1);
-    if (r.status == 'queued' || r.status == 'verified') return status[r.status];
+    if (r.status == 'verified') return pct(r.score);
+    if (r.status != 'running') return status[r.status];
     if (x && !x.audited) return x.name + '　' + x.done + '/' + x.n;
     return r.calls.length ? 'R' + r.calls.at(-1).round + ' · ' + r.calls.at(-1).role : r.rounds.length ?
       '已评 R' + r.rounds.at(-1).round : status[r.status]
@@ -306,12 +307,12 @@ function render() {
     return i < 0 ? '' : btn(bs[b] + ' · 进化', 'go(' + i + ')', i == k)
   }).join('') + btn('Mini 历史成绩', "go('old')", k == 'old') + btn('评分与预案', "go('rules')", k == 'rules');
   if (k == 'main') {
-    s = '<p class=note>测试集冻结后独立执行五遍。空白成绩仍在等待验收。发布版对照使用作者公开的指令。两种 Terra 版 ReAPO 共用同一次搜索，分别按训练和验证选拔。</p>';
+    s = '<p class=note>测试集冻结后独立执行五遍。空白成绩仍在等待验收。发布版对照使用作者公开的指令。两种 Terra 版 ReAPO 共用搜索。轮数按实际评测的新候选统计，R0 另计。提前结束时，直接比较成绩需注明预算差异。</p>';
     for (let b of all) {
       let rs = rows.filter(x => x.bench == b).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
       s += '<section><h2>' + bs[b] + '　<small>' + rs[0].total / 5 + ' 题 × 5 遍　<a href="' + b +
-        '/leaderboard.csv">CSV</a></small></h2>' + tab('方法|本次测试|答对题次|论文表 1|上次复测|状态|核对', rs.map(x => tr([title[
-            x.method], pct(x.score), x.correct == null ? '—' : x.correct + '/' + x.total, pct(x.paper),
+        '/leaderboard.csv">CSV</a></small></h2>' + tab('方法|本次测试|答对题次|实际轮数|选中|论文表 1|上次复测|状态|核对', rs.map(x => tr([title[
+            x.method], pct(x.score), x.correct == null ? '—' : x.correct + '/' + x.total, x.proposals==null?'—':x.proposals+'/5',esc(x.selected||'—'), pct(x.paper),
           pct(x.previous), esc(status[x.status]), btn('展开', 'go(' + rows.indexOf(x) + ')')
         ], x.status == 'failed' ? 'err' : x.method == 'codefree-terra' ? 'em' : ''))) + '</section>'
     }
@@ -325,7 +326,7 @@ function render() {
       tab('触发条件|处理|核对', [
         ['连续两次未晋升', '改用竞争解释，优先未覆盖模块', '覆盖、净修复和验证分'],
         ['答对数下滑', '回到保留版，保留失败修改记录', '退步题和成功对照'],
-        ['模型返回格式无效', '同一角色最多三次纠正', '原请求、回包、校验错误'],
+        ['模型返回格式无效', '含首次回复在内最多三次尝试', '原请求、回包、校验错误'],
         ['限流或网络错误', '按原版补缺，延迟重试', '每题每遍有唯一成绩'],
         ['训练上涨、验证下降', '按验证选拔，允许回到初版', '冻结文件与逐遍得分'],
         ['冻结测试低于前次', '记录差值，保留结果', '下个版本另开实验']
@@ -334,6 +335,8 @@ function render() {
     s = '<section><h2>' + bs[r.bench] + ' · ' + title[r.method] + '</h2><p>' + status[r.status] + '　' + esc(
       phase(r)) + '　测试 ' + pct(r.score) + '　' + (r.repeat?.join(' / ') || '') + '</p>' + (r.note ? pre(r
       .note) : '') + '<small>运行目录 <code>' + esc(r.source) + '</code></small></section>';
+    if (r.proposals!=null) s+='<p class=note>'+esc(r.protocol||'ReAPO')+'　已评新候选 '+r.proposals+' / 5　含初版训练 '+r.training_positions+' 题次'+(r.status=='verified'&&r.proposals<5?'　提前结束':'')+(r.without_overlap?'　剔除重叠验证题后选中 '+esc(r.without_overlap):'')+'</p>';
+    if (r.test_errors&&Object.keys(r.test_errors).length) s+=det('官方计分中保留的异常输出',pre(r.test_errors));
     if (r.method.startsWith('reapo-terra')) s +=
       '<section><b>同一条 ReAct 轨迹</b><p>训练择优和验证择优使用同一组候选。详情见 search 下对应任务的 react_session 日志、轮次评分以及 evaluated_prompts。两行测试分别运行。</p></section>';
     if (r.rounds.length) s += '<section><h2>完整训练轮次</h2><div class=line>' + r.rounds.map(x =>
