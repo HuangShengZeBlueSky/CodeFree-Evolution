@@ -218,7 +218,7 @@ a {
 }
 </style>
 <header>
-<small>CODEFREE EVOLUTION　/　TERRA 01　·　官方 Gym v1.0.0</small>
+<small>CODEFREE EVOLUTION　/　TERRA　·　官方 Gym v1.0.0</small>
 <h1>三榜实验台</h1>
 <div id="meta">
 </div>
@@ -279,6 +279,25 @@ const data = __PAYLOAD__,
     return r.calls.length ? 'R' + r.calls.at(-1).round + ' · ' + r.calls.at(-1).role : r.rounds.length ?
       '已评 R' + r.rounds.at(-1).round : status[r.status]
   };
+function standings(b, current) {
+  const archived = (data.reference || []).filter(x => x.bench === b && x.total === current.total);
+  if (!archived.length) return '';
+  const best = Math.max(...archived.map(x => x.correct));
+  const summary = current.correct == null
+    ? '独占第一需答对至少 ' + (best+1) + ' / ' + current.total + ' 个题次'
+    : '本轮排名 ' + (1 + archived.filter(x => x.correct > current.correct).length) +
+      ' / ' + (archived.length+1) + '　相对上次最高 ' + (current.correct>best?'+':'') +
+      (current.correct-best) + ' 个题次';
+  const ranked = [current,...archived].sort((x,y)=>(y.correct??-1)-(x.correct??-1));
+  return '<h3>' + esc(summary) + '</h3><p class=sub>本轮只运行新方案。灰色文字标注的参照来自上次已核验测试，未在本次重复扣费。排名只使用冻结后的完整成绩。</p>' +
+    tab('名次|方法|测试正确率|答对 / 总题次|新候选数|冻结版本|来源', ranked.map(x => {
+      const name=x===current?'Ours · 同题对读':x.method==='codefree-terra'?'Ours · Terra 初版':title[x.method];
+      const rank = x.correct==null?'—':1+ranked.filter(y=>y.correct!=null && y.correct>x.correct).length;
+      return tr([rank,esc(name),x.correct==null?'待测':pct(100*x.correct/x.total),
+        x.correct==null?'—':x.correct+' / '+x.total,esc(x.proposals??'—'),esc(x.selected||'—'),
+        x===current?btn('本轮详情','go('+rows.indexOf(x)+')'):'<small>上次实测</small>'],x===current?'em':'')
+    }));
+}
 const num = rows.filter(r => r.status == 'verified').length;
 $('meta').innerHTML = '<b>' + num + ' / ' + rows.length + ' 组测试已核验</b>　·　优化器 GPT-6.1 Terra　·　Solver ' + data
   .solver + '<br><small>快照 ' + new Date(data.when * 1000).toLocaleString('zh-CN') +
@@ -310,6 +329,12 @@ function render() {
     s = '<p class=note>测试集冻结后独立执行五遍。空白成绩仍在等待验收。发布版对照使用作者公开的指令。两种 Terra 版 ReAPO 共用搜索。轮数按实际评测的新候选统计，R0 另计。提前结束时，直接比较成绩需注明预算差异。</p>';
     for (let b of all) {
       let rs = rows.filter(x => x.bench == b).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+      const ours=rs.find(x=>x.protocol==='paired');
+      const ranking=ours && standings(b,ours);
+      if(ranking){
+        s+='<section><h2>'+bs[b]+'</h2>'+ranking+'</section>';
+        if(rs.length===1)continue
+      }
       s += '<section><h2>' + bs[b] + '　<small>' + rs[0].total / 5 + ' 题 × 5 遍　<a href="' + b +
         '/leaderboard.csv">CSV</a></small></h2>' + tab('方法|本次测试|答对题次|实际轮数|选中|论文表 1|上次复测|状态|核对', rs.map(x => tr([title[
             x.method], pct(x.score), x.correct == null ? '—' : x.correct + '/' + x.total, x.proposals==null?'—':x.proposals+'/5',esc(x.selected||'—'), pct(x.paper),

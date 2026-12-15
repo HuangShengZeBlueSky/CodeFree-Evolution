@@ -5,9 +5,9 @@ import unittest
 from unittest.mock import patch
 
 from gym_adapter import save, load
-from loop import evolve, role_input
+from loop import evolve, role_input, training_contrasts
 from terra_roles import panel, invoke, OPT, validate, skills
-from paper_board import build
+from paper_board import build, attach_reference
 
 
 class EvolutionTests(unittest.TestCase):
@@ -71,6 +71,57 @@ class EvolutionTests(unittest.TestCase):
                 self.assertEqual(card["comparison"]["actual"]["answer"], other)
                 self.assertEqual(card["comparison"]["version"], other)
         self.assertEqual(len(inputs[1, "monitor"]["history"]), 0)
+
+    def test_stable_cases_survive_high_turnover(self):
+        rows = {str(i): {} for i in range(60)}
+        first = {(k, 1): (int(int(k) >= 30), None) for k in rows}
+        other = {(k, 1): (int(int(k) % 30 < 15), None) for k in rows}
+        self.assertEqual(
+            training_contrasts(first, other),
+            dict(parent_only=15, other_only=15, both_correct=15, both_wrong=15),
+        )
+        with patch(
+            "terra_roles.card",
+            side_effect=lambda r, s: dict(
+                score=s[0], actual={}, stage_outputs_in_order=[]
+            ),
+        ):
+            picked = panel(rows, first, 3, other, paired=True)
+        self.assertEqual(len(picked), 18)
+        self.assertEqual(
+            sum(c["score"] == c["comparison"]["score"] for c in picked.values()), 6
+        )
+        self.assertEqual(training_contrasts(first, None), {})
+
+    def test_reference_is_a_verified_display_projection(self):
+        with TemporaryDirectory() as d:
+            r = Path(d) / "one"
+            out = Path(d) / "two"
+            row = dict(
+                bench="hover",
+                method="codefree-terra",
+                status="verified",
+                total=1500,
+                correct=750,
+                repeat=[150] * 5,
+                protocol="terra-1",
+                selected="r1",
+                proposals=5,
+                private="do not copy",
+            )
+            save(r / "results/scores.json", [row])
+            cell = dict(
+                benchmark="hover",
+                method="codefree-terra",
+                verified=True,
+                panels={"test-frozen": dict(correct=[150] * 5, positions=1500)},
+            )
+            save(r / "results/audit.json", dict(cells=[cell]))
+            attach_reference(out, r)
+            self.assertNotIn("private", load(out / "reference-scores.json")[0])
+            save(r / "results/scores.json", [dict(row, correct=751)])
+            with self.assertRaises(ValueError):
+                attach_reference(out, r)
 
     def test_training_scope_fails_before_any_role(self):
         def fail(*a):

@@ -271,6 +271,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output", type=Path)
     p.add_argument(
+        "--reference",
+        type=Path,
+        help="Earlier audited study to display beside this run, excluded from all model packets",
+    )
+    p.add_argument(
         "--protocol",
         choices=["terra-1", "paired"],
         default="terra-1",
@@ -337,6 +342,15 @@ def main():
             root / "results/audit.json",
         )
         return
+    if a.reference:
+        from paper_board import attach_reference
+
+        if a.protocol != "paired" or a.only != "ours":
+            p.error("--reference is for --protocol paired --only ours")
+        reference = a.reference.expanduser().resolve()
+        if root == reference:
+            p.error("Keep reference and new results separate")
+        attach_reference(root, reference)
     if a.report:
         from paper_board import publish
 

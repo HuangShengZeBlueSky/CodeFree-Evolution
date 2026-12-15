@@ -12,6 +12,52 @@ def maybe(path, default=None):
     return read(path) if path.is_file() else default
 
 
+def attach_reference(root, reference):
+    """Write an optional, display-only projection. No benchmark inputs or prompts."""
+    audit = read(reference / "results/audit.json")
+    receipts = {
+        (r["benchmark"], r["method"]): r for r in audit["cells"] if r["verified"]
+    }
+    out = []
+    seen = set()
+    for row in read(reference / "results/scores.json"):
+        b, m = row["bench"], row["method"]
+        if row["status"] != "verified":
+            continue
+        if (b, m) in seen or (b, m) not in receipts:
+            raise ValueError("Reference results must have unique verified receipts")
+        test = "published-" + m if m in RELEASES else "test-frozen"
+        proof = receipts[b, m]["panels"][test]
+        if (
+            row["total"] != 5 * BENCH[b][2]
+            or proof["positions"] != row["total"]
+            or proof["correct"] != row["repeat"]
+            or sum(row["repeat"]) != row["correct"]
+        ):
+            raise ValueError("Reference score disagrees with verified results")
+        seen.add((b, m))
+        out.append(
+            {
+                k: row[k]
+                for k in (
+                    "bench",
+                    "method",
+                    "correct",
+                    "total",
+                    "proposals",
+                    "selected",
+                    "protocol",
+                )
+            }
+        )
+    if not out:
+        raise ValueError("Reference has no verified rows")
+    target = root / "reference-scores.json"
+    if target.exists() and read(target) != out:
+        raise ValueError("Use a separate output directory for a different reference")
+    atomic_text(target, encoded(out))
+
+
 def build(root):
     tasks = read(root / "schedule.json")
     receipts = maybe(root / "results/audit.json", {}).get("cells", [])
@@ -176,6 +222,7 @@ def publish(root):
     data = json.dumps(
         dict(
             rows=rows,
+            reference=maybe(root / "reference-scores.json", []),
             when=time.time(),
             solver=MODEL,
             prior={

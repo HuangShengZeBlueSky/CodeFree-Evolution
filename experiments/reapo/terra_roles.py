@@ -69,7 +69,13 @@ def panel(train, records, step, reference=None, *, paired=False):
     for score, limit in ((0, 12), (1, 6)):
         keys = sorted(n for n in train if records[n, 1][0] == score)
         rng.shuffle(keys)
-        if reference:
+        if reference and paired:
+            # Keep persistent problems visible even if a large revision flips many cases.
+            changed = [n for n in keys if reference[n, 1][0] != score]
+            stable = [n for n in keys if reference[n, 1][0] == score]
+            take = min(len(changed), max(limit - len(stable), 2 * limit // 3))
+            keys = changed[:take] + stable + changed[take:]
+        elif reference:
             keys.sort(key=lambda n: reference[n, 1][0] == score)
         for k in keys[:limit]:
             selected[k] = card(train[k], records[k, 1])

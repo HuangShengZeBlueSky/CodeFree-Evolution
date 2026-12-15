@@ -63,6 +63,22 @@ def role_input(role, packet, protocol):
     return {**packet, "panel": {k: packet["panel"][k] for k in keep}}
 
 
+def training_contrasts(records, previous):
+    """Summarize every training case, even when the role only opens a small subset."""
+    counts = {"parent_only": 0, "other_only": 0, "both_correct": 0, "both_wrong": 0}
+    if previous is None:
+        return {}
+    for key, (now, _) in records.items():
+        then = previous[key][0]
+        bucket = (
+            ("both_correct" if now else "both_wrong")
+            if now == then
+            else ("parent_only" if now else "other_only")
+        )
+        counts[bucket] += 1
+    return counts
+
+
 def evolve(
     task, base, names, measure, sample, ask, observe, *, protocol="terra-1", rounds=5
 ):
@@ -104,6 +120,10 @@ def evolve(
         if protocol == "paired":
             packet["protocol"] = protocol
             packet["parent_version"] = current["id"]
+            packet["training_contrast"] = training_contrasts(records, previous)
+            packet["module_characters"] = {
+                k: len(v) for k, v in current["candidate"].items()
+            }
         if protocol == "paired" and history:
             last = history[-1]
             other = last["parent"] if last["accepted"] else f"r{last['round']}"
