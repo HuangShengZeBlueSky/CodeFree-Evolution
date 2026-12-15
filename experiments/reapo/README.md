@@ -1,5 +1,26 @@
 # Reproduce ReAPO and train a CodeFree loop
 
+## Terra study
+
+[Detailed research plan, fallback decisions and audit guide](ROADMAP.zh-CN.md)
+
+From the repository root, install Git, Python 3 and uv. Provide `OPENAI_API_KEY` and optionally `OPENAI_BASE_URL` through the shell. The endpoint must support Chat Completions, JSON object responses and tool calling for `gpt-6.1-terra`, and the official solver snapshot `gpt-4.1-mini-2025-04-14`. The jobs are billable. The two retrieval tasks share a large local Wikipedia index. Allow additional memory when running multiple benchmarks concurrently.
+
+```bash
+./codefree paper --plan
+./codefree paper
+```
+
+The second command runs all 26 cells. With an initialized gym use `--gym /path/to/gym --python /path/to/venv/bin/python`. For a subset pass `--only baselines`, `--only ours` or `--only reapo`. Select datasets with repeated `--bench`. Default parallelism is one benchmark with eight concurrent evaluation workers. A second invocation with identical inputs and output directory resumes completed checkpoints. Use a new `--output` for a new independent search. Run `./codefree paper --audit` to recalculate completed panels from individual evaluator outputs and verify the selection, including HoVer validation sensitivity in `results/audit.json`. For a local HTML refresh without model calls use `./codefree paper --report` with the same output directory.
+
+Inspect `~/codefree-terra/results/index.html` and the CSV for each benchmark. The main comparison is CodeFree Terra versus ReAPO Terra with the same validation selection. The upstream training-selected ReAPO row shares the search and has its own frozen test. Published Mini artifacts and historical results are labeled separately. The 17 released versions use the original gym registry. MIPROv2 and GEPA are evaluated from their public products. Only ReAPO and CodeFree run new searches. The official train and validation splits for HoVer have one matching input, documented in the roadmap.
+
+The private ReAPO checkout changes the launch of the evaluator to honor the requested worker count and retry service outages. The upstream ReAct protocol, Full Skill and scoring functions stay intact. The fixed CodeFree runner owns data access, scoring and selection. Edit the three role instructions under [skills/terra](skills/terra) to change hypotheses and proposals. The training plan records the actual skill text. Role exchanges, datasets, full traces and the generated local HTML may contain private inputs. Keep these files out of public commits.
+
+Run `python -m unittest discover -s experiments/reapo` with the official gym environment for offline tests. They cover scheduling, selection, validation isolation, skill contracts, the complete synthetic training and test flow, resume and export. Live endpoint availability and leaderboard accuracy require a real run.
+
+## Archived Mini study
+
 This experiment uses the published ReAPO gym v1.0.0 DSPy programs, retrieval index, data splits and evaluators. Solver and improvement calls use `gpt-4.1-mini-2025-04-14`. The deployable artifact is a set of instructions for the existing predictors (four on HotpotQA and HoVer, one on AIME). Three role definitions and the training controller live alongside this README.
 
 ## One-command runs

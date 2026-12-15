@@ -6,15 +6,34 @@ import shutil
 import subprocess
 import sys
 
-from gym_adapter import Gym, save
+from gym_adapter import Gym, save, bind
 from study import MODEL
 from transport import ProviderOutage, retryable
 
 
-def search(source, output, bench):
+def search(source, output, bench, optimizer=MODEL, workers=None):
     with (output / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(lock, fcntl.LOCK_EX)
         gym = Gym(source, output, bench, 4)
+        if workers is not None:
+            bind(
+                output / "settings.json",
+                dict(optimizer=optimizer, solver=MODEL, workers=workers, rounds=5),
+            )
+            # Only the private checkout is touched. Keep the upstream optimizer and its tools.
+            rel = "src/agents_gym_core/prompt_optimization/mcp_tools/tools_runner.py"
+            original = (source / rel).read_text()
+            expected = 'cmd = [sys.executable, "-m", "agents_gym_core.testbed_core"]'
+            if (
+                original.count(expected) != 1
+                or original.count("--max_concurrency=50") != 1
+            ):
+                raise ValueError("Unexpected official launch interface")
+            wrapper = str(Path(__file__).with_name("vendor_eval.py").resolve())
+            updated = original.replace(
+                expected, "cmd = [sys.executable, " + repr(wrapper) + "]"
+            ).replace("--max_concurrency=50", f"--max_concurrency={workers}")
+            (gym.tree / rel).write_text(updated)
         scripts = gym.tree / "scripts"
         if not scripts.exists():
             shutil.copytree(source / "scripts", scripts)
@@ -28,7 +47,7 @@ def search(source, output, bench):
         env = dict(
             gym.env,
             PY=sys.executable,
-            OPTIMIZER_MODEL=MODEL,
+            OPTIMIZER_MODEL=optimizer,
             LOOP_MODEL=MODEL,
             SKILL="full",
             ABLATION="full",
@@ -67,7 +86,12 @@ def search(source, output, bench):
 
 if __name__ == "__main__":
     try:
-        search(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+        search(
+            Path(sys.argv[1]),
+            Path(sys.argv[2]),
+            sys.argv[3],
+            *([sys.argv[4], int(sys.argv[5])] if len(sys.argv) > 4 else []),
+        )
     except ProviderOutage as exc:
         print(exc, file=sys.stderr)
         sys.exit(75)

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeFree · Terra 实验台</title>
+<style>
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0 auto;
+    max-width: 1300px;
+    padding: 30px 4% 70px;
+    background: #f4f5f0;
+    color: #173434;
+    font: 15px/1.65 system-ui, sans-serif
+}
+
+header {
+    border-top: 4px solid #16675a;
+    padding: 20px 0 10px
+}
+
+h1,
+h2,
+h3,
+p {
+    margin: 6px 0 12px
+}
+
+h1 {
+    font-size: 32px;
+    letter-spacing: -1px
+}
+
+h2 {
+    font-size: 21px
+}
+
+small,
+.sub {
+    color: #56716e;
+    font-size: 13px
+}
+
+b,
+a {
+    color: #096558
+}
+
+nav,
+.bar {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 14px 0
+}
+
+button,
+select {
+    border: 1px solid #b7ccc6;
+    border-radius: 7px;
+    padding: 7px 12px;
+    cursor: pointer;
+    background: white;
+    color: #174740;
+    font: inherit;
+    max-width: 100%
+}
+
+button.on {
+    background: #155b51;
+    color: white
+}
+
+button:hover {
+    border-color: #138e7b
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px
+}
+
+.tile,
+section {
+    border: 1px solid #dbe2db;
+    background: white;
+    padding: 17px 20px;
+    border-radius: 12px;
+    min-width: 0
+}
+
+section {
+    margin: 12px 0
+}
+
+.tile strong {
+    display: block;
+    font-size: 23px
+}
+
+progress {
+    width: 100%;
+    height: 9px;
+    accent-color: #168572
+}
+
+table {
+    border-collapse: collapse;
+    min-width: 100%;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap
+}
+
+th,
+td {
+    border-bottom: 1px solid #e2ebe7;
+    padding: 9px 12px
+}
+
+th {
+    color: #56716e;
+    font-weight: 500
+}
+
+tr.em {
+    background: #e9f5ec
+}
+
+tr.err,
+.err {
+    background: #fff0e1;
+    color: #8c4512
+}
+
+.scroll {
+    overflow: auto
+}
+
+details {
+    border-top: 1px solid #dee8e3;
+    padding: 8px 0
+}
+
+summary {
+    cursor: pointer;
+    color: #136555
+}
+
+pre {
+    font: 14px/1.56 ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 13px;
+    background: #f2f6f4;
+    max-height: 510px;
+    overflow: auto
+}
+
+code {
+    overflow-wrap: anywhere
+}
+
+.note {
+    padding: 12px 16px;
+    background: #e7f2ed;
+    border-left: 3px solid #168572
+}
+
+.line {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    min-height: 110px
+}
+
+.col {
+    flex: 1;
+    max-width: 130px;
+    text-align: center
+}
+
+.col div {
+    border-radius: 6px 6px 0 0;
+    background: #90bdb0
+}
+
+.col.win div {
+    background: #0b7365
+}
+
+a {
+    text-underline-offset: 3px
+}
+
+@media(max-width:720px) {
+    .tiles {
+        grid-template-columns: 1fr
+    }
+
+    body {
+        padding-top: 16px
+    }
+
+    h1 {
+        font-size: 26px
+    }
+
+    section,
+    .tile {
+        padding: 13px
+    }
+}
+</style>
+<header>
+<small>CODEFREE EVOLUTION　/　TERRA 01　·　官方 Gym v1.0.0</small>
+<h1>三榜实验台</h1>
+<div id="meta">
+</div>
+</header>
+<div id="cards" class="tiles">
+</div>
+<nav id="nav">
+</nav>
+<main id="main">
+</main>
+<script>
+const data = __PAYLOAD__,
+  rows = data.rows,
+  $ = x => document.getElementById(x),
+  esc = x => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+  pre = x => '<pre>' + esc(typeof x == 'string' ? x : JSON.stringify(x, null, 2)) + '</pre>',
+  det = (s, c, o = false) => '<details ' + (o ? 'open' : '') + '><summary>' + esc(s) + '</summary>' + c +
+  '</details>',
+  btn = (x, f, on = false) => '<button class="' + (on ? 'on' : '') + '" onclick="' + f + '">' + x +
+  '</button>',
+  tab = (h, r) => '<div class=scroll><table><tr>' + h.split('|').map(x => '<th>' + x + '</th>').join('') +
+  '</tr>' + r.join('') + '</table></div>',
+  tr = (a, c = '') => '<tr class="' + c + '">' + a.map(x => '<td>' + x + '</td>').join('') + '</tr>',
+  pct = x => x == null ? '—' : Number(x).toFixed(2) + '%',
+  bs = {
+    hover: 'HoVer',
+    hotpotqa: 'HotpotQA',
+    aime_2025_agent: 'AIME-2025'
+  },
+  status = {
+    running: '执行中',
+    verified: '已核验',
+    queued: '排队',
+    backoff: '等待重试',
+    failed: '异常'
+  },
+  title = {
+    'codefree-terra': 'Ours · 三 Skill + Terra',
+    'reapo-terra': 'ReAPO · Terra 训练择优',
+    'reapo-terra-val': 'ReAPO · Terra 验证择优',
+    'codefree-three-skill': 'Ours · v2.1',
+    'reapo-fresh': 'ReAPO · Mini 重搜',
+    'codefree-v1': 'Ours · v1',
+    'baseline-test': '初始版',
+    'miprov2-nd-test': 'MIPROv2-ND',
+    'miprov2-test': 'MIPROv2',
+    'gepa__gpt-4.1-mini-test': 'GEPA',
+    'gepa-merge__gpt-4.1-mini-test': 'GEPA-Merge',
+    'reapo__gpt-4.1-mini-test': 'ReAPO · 发布版'
+  },
+  n = b => b == 'aime_2025_agent' ? 45 : 150,
+  all = Object.keys(bs).filter(b => rows.some(r => r.bench == b)),
+  phase = r => {
+    let x = r.progress.at(-1);
+    if (r.status == 'queued' || r.status == 'verified') return status[r.status];
+    if (x && !x.audited) return x.name + '　' + x.done + '/' + x.n;
+    return r.calls.length ? 'R' + r.calls.at(-1).round + ' · ' + r.calls.at(-1).role : r.rounds.length ?
+      '已评 R' + r.rounds.at(-1).round : status[r.status]
+  };
+const num = rows.filter(r => r.status == 'verified').length;
+$('meta').innerHTML = '<b>' + num + ' / ' + rows.length + ' 组测试已核验</b>　·　优化器 GPT-6.1 Terra　·　Solver ' + data
+  .solver + '<br><small>快照 ' + new Date(data.when * 1000).toLocaleString('zh-CN') +
+  '　主榜每 60 秒重载。查看日志时停止自动重载。' + btn('刷新', 'location.reload()') + '</small>';
+$('cards').innerHTML = all.map(b => {
+  let rs = rows.filter(r => r.bench == b),
+    r = rs.find(r => r.status == 'running' || r.status == 'backoff') || rs[0],
+    x = r.progress.at(-1);
+  return '<div class=tile><b>' + bs[b] + '</b><strong>' + esc(phase(r)) + '</strong><progress max="' + (x
+      ?.n || 1) + '" value="' + (x?.done || 0) + '"></progress><div>' + title[r.method] +
+    '</div><small>' + rs.filter(r => r.status == 'verified').length + ' / ' + rs.length +
+    ' 组已完成</small></div>'
+}).join('');
+
+function go(k) {
+  location.hash = k;
+  render()
+}
+
+function render() {
+  let k = location.hash.slice(1) || 'main',
+    r = rows[Number(k)],
+    s = '';
+  $('nav').innerHTML = btn('三张主榜', "go('main')", k == 'main') + all.map(b => {
+    let i = rows.findIndex(x => x.bench == b && x.method == 'codefree-terra');
+    return i < 0 ? '' : btn(bs[b] + ' · 进化', 'go(' + i + ')', i == k)
+  }).join('') + btn('Mini 历史成绩', "go('old')", k == 'old') + btn('评分与预案', "go('rules')", k == 'rules');
+  if (k == 'main') {
+    s = '<p class=note>测试集冻结后独立执行五遍。空白成绩仍在等待验收。发布版对照使用作者公开的指令。两种 Terra 版 ReAPO 共用同一次搜索，分别按训练和验证选拔。</p>';
+    for (let b of all) {
+      let rs = rows.filter(x => x.bench == b).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+      s += '<section><h2>' + bs[b] + '　<small>' + rs[0].total / 5 + ' 题 × 5 遍　<a href="' + b +
+        '/leaderboard.csv">CSV</a></small></h2>' + tab('方法|本次测试|答对题次|论文表 1|上次复测|状态|核对', rs.map(x => tr([title[
+            x.method], pct(x.score), x.correct == null ? '—' : x.correct + '/' + x.total, pct(x.paper),
+          pct(x.previous), esc(status[x.status]), btn('展开', 'go(' + rows.indexOf(x) + ')')
+        ], x.status == 'failed' ? 'err' : x.method == 'codefree-terra' ? 'em' : ''))) + '</section>'
+    }
+  } else if (k == 'old') {
+    s = '<p>以下是 12 月 5 日的既有成绩，优化器为 GPT-4.1 Mini。不同于本次 Terra 实验。</p>' + all.map(b => '<section><h2>' + bs[b] +
+      '</h2>' + tab('版本|旧测试成绩', Object.entries(data.prior[b]).map(([m, x]) => tr([title[m] || m, pct(
+      x)]))) + '</section>').join('')
+  } else if (k == 'rules') {
+    s =
+      '<section><h2>为什么这样选</h2><p>每轮在全训练集上评测一个候选，严格超过保留版才接替它。基线与训练表现最高的两套不同改写进入验证。按验证答对数冻结，平手取更早版本。官方 ReAPO 训练择优行单列。测试反馈不进入下一轮。</p><p>HoVer 的 train-107 与 val-057 输入相同。保留作者原划分，便于横向对齐。三榜测试输入均与训练及验证无完全重复。</p>' +
+      tab('触发条件|处理|核对', [
+        ['连续两次未晋升', '改用竞争解释，优先未覆盖模块', '覆盖、净修复和验证分'],
+        ['答对数下滑', '回到保留版，保留失败修改记录', '退步题和成功对照'],
+        ['模型返回格式无效', '同一角色最多三次纠正', '原请求、回包、校验错误'],
+        ['限流或网络错误', '按原版补缺，延迟重试', '每题每遍有唯一成绩'],
+        ['训练上涨、验证下降', '按验证选拔，允许回到初版', '冻结文件与逐遍得分'],
+        ['冻结测试低于前次', '记录差值，保留结果', '下个版本另开实验']
+      ].map(x => tr(x))) + '</section>'
+  } else if (r) {
+    s = '<section><h2>' + bs[r.bench] + ' · ' + title[r.method] + '</h2><p>' + status[r.status] + '　' + esc(
+      phase(r)) + '　测试 ' + pct(r.score) + '　' + (r.repeat?.join(' / ') || '') + '</p>' + (r.note ? pre(r
+      .note) : '') + '<small>运行目录 <code>' + esc(r.source) + '</code></small></section>';
+    if (r.method.startsWith('reapo-terra')) s +=
+      '<section><b>同一条 ReAct 轨迹</b><p>训练择优和验证择优使用同一组候选。详情见 search 下对应任务的 react_session 日志、轮次评分以及 evaluated_prompts。两行测试分别运行。</p></section>';
+    if (r.rounds.length) s += '<section><h2>完整训练轮次</h2><div class=line>' + r.rounds.map(x =>
+        '<div class="col ' + (x.decision?.accepted || !x.round ? 'win' : '') + '"><b>' + x.correct + '/' + n(r
+          .bench) + '</b><div style="height:' + Math.round(110 * x.correct / n(r.bench)) + 'px"></div>R' + x
+        .round + '</div>').join('') + '</div>' + r.rounds.map(x => det('R' + x.round + ' · ' + pct(100 * x
+        .correct / n(r.bench)) + (x.decision ? ' · ' + (x.decision.accepted ? '晋升' : '保留父版') + ' · 转对 ' +
+        x.decision.fixed.length + ' / 转错 ' + x.decision.regressed.length : ''), pre(x))).join('') +
+      '</section>';
+    if (r.calls.length) {
+      let paired = r.rounds.filter(x => x.decision);
+      if (paired.length) s += '<section><h2>每次修改的代价</h2>' + tab('轮次|父版|候选|修复|退步|净收益|采纳|变更模块', paired.map(
+      x => {
+        let d = x.decision;
+        return tr(['R' + x.round, d.parent_correct, d.correct, d.fixed.length, d.regressed.length, d
+          .fixed.length - d.regressed.length, d.accepted ? '是' : '否', esc(Object.keys(d.edits).join(
+            ' / '))
+        ], d.accepted ? 'em' : '')
+      })) + '</section>'
+    }
+    if (r.calls.length) s += '<section><h2>Terra 逐次输入与输出</h2><p>已存 ' + r.calls.filter(c => c.model).length +
+      ' 次回包　输入 ' + r.tokens[0].toLocaleString() + ' / 输出 ' + r.tokens[1].toLocaleString() + ' tokens</p>' + r
+      .calls.map((c, i) => det('#' + (i + 1) + '　R' + c.round + ' · ' + c.role + '　' + (c.model || '等待回包'),
+        '<b>① 业务指令</b>' + pre(c.request.messages[0].content) + det('② 本次完整上下文', pre(JSON.parse(c.request
+          .messages[1].content)) + pre(c.request.messages.slice(2))) + '<b>③ 返回的模块产物</b>' + pre(c.result ||
+          c.response || '等待回包') + det('原始请求与返回内容、用量', pre(c.request) + pre(c.response) + pre(c.usage)))).join(
+        '') + '</section>';
+    if (r.validation.length || r.frozen) s += '<section><h2>验证与冻结</h2>' + r.validation.map(v => det('R' + v
+      .round + '　' + v.val_correct + '/' + v.val_n, pre(v))).join('') + (r.frozen ? det('冻结的完整指令', pre(r
+      .frozen), true) : '') + '</section>';
+    s += '<section><h2>执行记录</h2>' + tab('评测|已写结果|应有题次|核验', r.progress.map(x => tr([x.name, x.done, x.n, x
+      .audited ? '通过' : '等待'
+    ]))) + '</section>'
+  }
+  $('main').innerHTML = s
+}
+window.addEventListener('hashchange', render);
+render();
+setInterval(() => {
+  if ((!location.hash || location.hash == '#main') && num < rows.length) location.reload()
+}, 60000)
+</script></html>

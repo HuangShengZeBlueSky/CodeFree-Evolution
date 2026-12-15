@@ -1,3 +1,8 @@
 #!/usr/bin/env sh
 set -eu
-exec python3 "$(dirname "$0")/experiments/reapo/suite.py" "$@"
+base="$(dirname "$0")/experiments/reapo"
+if [ "${1:-}" = paper ]; then
+    shift
+    exec python3 "$base/paper.py" "$@"
+fi
+exec python3 "$base/suite.py" "$@"

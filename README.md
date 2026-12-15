@@ -12,7 +12,13 @@
 
 The monitor sends the same parent and scope back for another attempt, or selects the parent for the next round. The [handoff contract](skills/train-surface-search/references/handoff-contract.md) defines what each role must deliver. The dashboard consumes those decisions after evaluation.
 
-## Reproduce the paper benchmarks
+## Run the Terra study
+
+Run `./codefree paper --plan` to preview the 26 cells. Run `./codefree paper` to prepare the official gym, test the 17 released artifacts, run the ReAPO and three-Skill searches and export the interactive leaderboard. Set `OPENAI_API_KEY` and, for a compatible relay, `OPENAI_BASE_URL`. The endpoint must serve `gpt-6.1-terra` with JSON and tool calling, plus `gpt-4.1-mini-2025-04-14` for task execution. This command makes paid requests. Use the same output directory to resume.
+
+[Terra roadmap and decision rules](experiments/reapo/ROADMAP.zh-CN.md) · [Entrypoint and reproduction details](experiments/reapo/README.md)
+
+## Reproduce the earlier Mini study
 
 From the repository root, with Git, Python 3, uv and an OpenAI-compatible model credential:
 
