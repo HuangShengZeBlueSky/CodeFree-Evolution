@@ -1,6 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 base="$(dirname "$0")/experiments/reapo"
+if [ "${1:-}" = archive ]; then
+    shift
+    exec "${CODEFREE_PYTHON:-python3}" "$base/archive_search.py" "$@"
+fi
 if [ "${1:-}" = matched ]; then
     shift
     exec "${CODEFREE_PYTHON:-python3}" "$base/matched.py" "$@"
