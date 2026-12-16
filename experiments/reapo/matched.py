@@ -109,7 +109,7 @@ def main():
         root / "design.json",
         dict(
             replicates=3,
-            benchmarks=BENCH,
+            benchmarks={k:list(v) for k,v in BENCH.items()},
             optimizer=OPT,
             solver=MODEL,
             ours="terra-1",

@@ -251,4 +251,34 @@ def invoke(kind, folder, skill, packet, *, offline=False):
             raise ValueError(f"Unexpected extra responses in {folder}")
         record(folder / "result.json", result)
         return result
+    # Preserve the original three calls and only normalize an unambiguous
+    # metadata nesting error in the last response. Recheck every edit.
+    if kind == "revise" and packet.get("protocol") != "race":
+        try:
+            result = recover_nested_metadata(json.loads(text), packet)
+        except (TypeError, ValueError):
+            pass
+        else:
+            record(
+                folder / "recovery.json",
+                {"source": "call-3", "moved": ["reason", "risk"]},
+            )
+            record(folder / "result.json", result)
+            return result
     raise ValueError(f"Three invalid {kind} handoffs in {folder}")
+
+
+def recover_nested_metadata(reply, packet):
+    if (
+        not isinstance(reply, dict)
+        or set(reply) != {"edits"}
+        or not isinstance(reply["edits"], dict)
+    ):
+        raise ValueError("Unexpected response shape")
+    scope = set(packet["diagnosis"]["scope"])
+    fields = {"reason", "risk"}
+    if scope & fields or set(reply["edits"]) != scope | fields:
+        raise ValueError("Ambiguous edit scope")
+    edits = dict(reply["edits"])
+    result = dict(reason=edits.pop("reason"), risk=edits.pop("risk"), edits=edits)
+    return validate("revise", result, packet)
