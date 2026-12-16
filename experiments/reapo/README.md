@@ -155,3 +155,14 @@ The [controller](race.py) runs five seeded passes with three [roles](skills/race
 After the five passes, evaluate distinct epoch endpoints, the original and up to two seeds on validation. Reevaluate the two finalists twice more on validation and choose the highest pooled count, breaking ties by first-pass order. Only the frozen winner receives five test repeats. With two seeds the new training plus validation ceilings are 6,600 per retrieval task and 1,440 for AIME. The previous searches, optimizer requests and final test are additional. These figures do not establish a matched end-to-end cost comparison against fresh searches.
 
 Open the output directory's index.html for live counts. Inspect cells/<benchmark>/batches for evidence, role messages and decisions. Each evaluation uses the official gym and per-question audits. Rerun the same command to resume. The optional --report flag rebuilds the dashboard offline. The race directory has its own format, separate from the paper command.
+
+## Paired searches with matched realized rollout counts
+
+Use the initialized v1.0.0 gym and its locked Python environment. With the solver and optimizer credentials configured as above, run from the repository root:
+
+```bash
+export CODEFREE_PYTHON="$HOME/.cache/codefree-evolution/v1.0.0/.venv/bin/python"
+./codefree matched --gym "$HOME/.cache/codefree-evolution/v1.0.0" --output "$HOME/codefree-matched"
+```
+
+Three fresh pairs per benchmark, with independent working directories. The reference ReAPO search has a five-proposal ceiling. Each CodeFree Terra-1 run sees only the realized round count from that reference and starts from the same original instructions. The sampler seed remains fixed across repeats. Both sides use the earliest training maximum, no validation, and five evaluation repeats after both selections are recorded. This estimates performance conditional on the reference stopping time. It does not equalize optimizer tokens, latency, or cost. Partial, duplicate or extra training runs are flagged. Check each rep directory for status.json, budget.json, selections.json and results.json. Retain failures and report actual rounds per pair. A repeat with zero proposals is a baseline comparison only. Use the same command to resume.

@@ -32,7 +32,7 @@ def evaluate(g, id_, cfg, split):
     return g.evaluate(split + "-" + id_, g.register(id_, cfg, split), g.rows(split))
 
 
-def train(g, protocol="terra-1"):
+def train(g, protocol="terra-1", *, rounds=5):
     """Bind the host adapters once. The loop only gets a training capability."""
     out = g.out
     task = TASKS[g.bench]
@@ -45,7 +45,7 @@ def train(g, protocol="terra-1"):
         out / "plan.json",
         dict(
             protocol=protocol,
-            rounds=5,
+            rounds=rounds,
             seed=41,
             skills=prompts,
             training_ids=list(rows),
@@ -72,7 +72,15 @@ def train(g, protocol="terra-1"):
         return panel(rows, records, step, prior, paired=True)
 
     return evolve(
-        task, base, list(rows), measure, sample, ask, observe, protocol=protocol
+        task,
+        base,
+        list(rows),
+        measure,
+        sample,
+        ask,
+        observe,
+        protocol=protocol,
+        rounds=rounds,
     )
 
 
